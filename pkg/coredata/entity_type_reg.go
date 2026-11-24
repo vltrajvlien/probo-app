@@ -187,6 +187,8 @@ const (
 	AccessInventoryGrantEntityType                   uint16 = 155
 	AccessInventoryChangeEventEntityType             uint16 = 156
 	AccessSourceSyncRunEntityType                    uint16 = 157
+	AccessInventorySettingsEntityType                   uint16 = 158
+	AccessInventoryProviderSyncConfigEntityType         uint16 = 159
 )
 
 func NewEntityFromID(id gid.GID) (any, bool) {
@@ -473,6 +475,10 @@ func NewEntityFromID(id gid.GID) (any, bool) {
 		return &AccessInventoryChangeEvent{ID: id}, true
 	case AccessSourceSyncRunEntityType:
 		return &AccessSourceSyncRun{ID: id}, true
+	case AccessInventorySettingsEntityType:
+		return &AccessInventorySettings{ID: id}, true
+	case AccessInventoryProviderSyncConfigEntityType:
+		return &AccessInventoryProviderSyncConfig{ID: id}, true
 	default:
 		return nil, false
 	}
