@@ -186,7 +186,7 @@ const (
 	AccessInventoryResourceEntityType                uint16 = 154
 	AccessInventoryGrantEntityType                   uint16 = 155
 	AccessInventoryChangeEventEntityType             uint16 = 156
-	AccessSourceSyncRunEntityType                       uint16 = 157
+	AccessSourceSyncRunEntityType                    uint16 = 157
 )
 
 func NewEntityFromID(id gid.GID) (any, bool) {
