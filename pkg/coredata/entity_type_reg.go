@@ -185,6 +185,7 @@ const (
 	AccessInventoryPrincipalEntityType               uint16 = 153
 	AccessInventoryResourceEntityType                uint16 = 154
 	AccessInventoryGrantEntityType                   uint16 = 155
+	AccessInventoryChangeEventEntityType             uint16 = 156
 )
 
 func NewEntityFromID(id gid.GID) (any, bool) {
@@ -467,6 +468,8 @@ func NewEntityFromID(id gid.GID) (any, bool) {
 		return &AccessInventoryResource{ID: id}, true
 	case AccessInventoryGrantEntityType:
 		return &AccessInventoryGrant{ID: id}, true
+	case AccessInventoryChangeEventEntityType:
+		return &AccessInventoryChangeEvent{ID: id}, true
 	default:
 		return nil, false
 	}
