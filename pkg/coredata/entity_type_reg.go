@@ -182,6 +182,9 @@ const (
 	ThirdPartyAgreementEntityType                    uint16 = 150
 	AssetSyncEntityType                              uint16 = 151
 	AssetChangeEventEntityType                       uint16 = 152
+	AccessInventoryPrincipalEntityType               uint16 = 153
+	AccessInventoryResourceEntityType                uint16 = 154
+	AccessInventoryGrantEntityType                   uint16 = 155
 )
 
 func NewEntityFromID(id gid.GID) (any, bool) {
@@ -458,6 +461,12 @@ func NewEntityFromID(id gid.GID) (any, bool) {
 		return &AssetSync{ID: id}, true
 	case AssetChangeEventEntityType:
 		return &AssetChangeEvent{ID: id}, true
+	case AccessInventoryPrincipalEntityType:
+		return &AccessInventoryPrincipal{ID: id}, true
+	case AccessInventoryResourceEntityType:
+		return &AccessInventoryResource{ID: id}, true
+	case AccessInventoryGrantEntityType:
+		return &AccessInventoryGrant{ID: id}, true
 	default:
 		return nil, false
 	}
