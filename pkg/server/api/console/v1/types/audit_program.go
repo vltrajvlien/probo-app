@@ -28,7 +28,7 @@ import (
 )
 
 type (
-	AuditProgramOrderBy OrderBy[coredata.AuditProgramOrderField]
+	AuditProgramOrderBy = OrderBy[coredata.AuditProgramOrderField]
 
 	AuditProgramConnection struct {
 		TotalCount int
@@ -47,7 +47,7 @@ func NewAuditProgramConnection(
 ) *AuditProgramConnection {
 	edges := make([]*AuditProgramEdge, len(p.Data))
 	for i, auditProgram := range p.Data {
-		edges[i] = NewAuditProgramEdge(auditProgram, p.Cursor.OrderBy.Field)
+		edges[i] = NewAuditProgramEdge(auditProgram, page.KeyFor(p.Cursor, auditProgram))
 	}
 
 	return &AuditProgramConnection{
@@ -59,10 +59,10 @@ func NewAuditProgramConnection(
 	}
 }
 
-func NewAuditProgramEdge(a *coredata.AuditProgram, orderField coredata.AuditProgramOrderField) *AuditProgramEdge {
+func NewAuditProgramEdge(a *coredata.AuditProgram, cursor page.CursorKey) *AuditProgramEdge {
 	return &AuditProgramEdge{
 		Node:   NewAuditProgram(a),
-		Cursor: a.CursorKey(orderField),
+		Cursor: cursor,
 	}
 }
 

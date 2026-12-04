@@ -608,8 +608,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Organization ID
         order_by:
-          $ref: "#/components/schemas/ProfileOrderBy"
-          description: User order by
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfileOrderBy"
+          description: User order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -781,8 +783,10 @@ components:
           type: integer
           description: Filter by hierarchy depth (1 = direct third party, 2+ = third party of a third party / indirect). Defaults to 1 when omitted.
         order_by:
-          $ref: "#/components/schemas/ThirdPartyOrderBy"
-          description: ThirdParty order by
+          type: array
+          items:
+            $ref: "#/components/schemas/ThirdPartyOrderBy"
+          description: ThirdParty order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -818,8 +822,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Parent third party ID
         order_by:
-          $ref: "#/components/schemas/ThirdPartyOrderBy"
-          description: ThirdParty order by
+          type: array
+          items:
+            $ref: "#/components/schemas/ThirdPartyOrderBy"
+          description: ThirdParty order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -1032,8 +1038,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: ThirdParty ID
         order_by:
-          $ref: "#/components/schemas/ThirdPartyRiskAssessmentOrderBy"
-          description: ThirdParty risk assessment order by
+          type: array
+          items:
+            $ref: "#/components/schemas/ThirdPartyRiskAssessmentOrderBy"
+          description: ThirdParty risk assessment order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -1374,8 +1382,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: ThirdParty ID
         order_by:
-          $ref: "#/components/schemas/ThirdPartyContactOrderBy"
-          description: ThirdParty contact order by
+          type: array
+          items:
+            $ref: "#/components/schemas/ThirdPartyContactOrderBy"
+          description: ThirdParty contact order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -1516,8 +1526,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: ThirdParty ID
         order_by:
-          $ref: "#/components/schemas/ThirdPartyServiceOrderBy"
-          description: ThirdParty service order by
+          type: array
+          items:
+            $ref: "#/components/schemas/ThirdPartyServiceOrderBy"
+          description: ThirdParty service order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -1686,8 +1698,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Third party ID
         order_by:
-          $ref: "#/components/schemas/ThirdPartyAgreementOrderBy"
-          description: Agreement order
+          type: array
+          items:
+            $ref: "#/components/schemas/ThirdPartyAgreementOrderBy"
+          description: Agreement order. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -2196,8 +2210,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: List unplanned scenario-linked risks on this analysis
         order_by:
-          $ref: "#/components/schemas/RiskOrderBy"
-          description: Risk order by
+          type: array
+          items:
+            $ref: "#/components/schemas/RiskOrderBy"
+          description: Risk order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -2497,8 +2513,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Filter by risk analysis ID
         order_by:
-          $ref: "#/components/schemas/TreatmentPlanOrderBy"
-          description: Treatment plan order by
+          type: array
+          items:
+            $ref: "#/components/schemas/TreatmentPlanOrderBy"
+          description: Treatment plan order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -2882,8 +2900,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Organization ID
         order_by:
-          $ref: "#/components/schemas/InternalControlOrderBy"
-          description: Internal control order by
+          type: array
+          items:
+            $ref: "#/components/schemas/InternalControlOrderBy"
+          description: Internal control order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -2947,8 +2967,10 @@ components:
           type: integer
           description: Page size
         order_by:
-          $ref: "#/components/schemas/RiskOrderBy"
-          description: Risk order by
+          type: array
+          items:
+            $ref: "#/components/schemas/RiskOrderBy"
+          description: Risk order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
 
     ListInternalControlRisksOutput:
       type: object
@@ -2978,8 +3000,10 @@ components:
           type: integer
           description: Page size
         order_by:
-          $ref: "#/components/schemas/ControlOrderBy"
-          description: Control order by
+          type: array
+          items:
+            $ref: "#/components/schemas/ControlOrderBy"
+          description: Control order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
 
     ListInternalControlControlsOutput:
       type: object
@@ -3009,8 +3033,10 @@ components:
           type: integer
           description: Page size
         order_by:
-          $ref: "#/components/schemas/DocumentOrderBy"
-          description: Document order by
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentOrderBy"
+          description: Document order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
 
     ListInternalControlDocumentsOutput:
       type: object
@@ -3040,8 +3066,10 @@ components:
           type: integer
           description: Page size
         order_by:
-          $ref: "#/components/schemas/TaskOrderBy"
-          description: Task order by
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskOrderBy"
+          description: Task order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         filter:
           type: object
           properties:
@@ -3461,8 +3489,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Organization ID
         order_by:
-          $ref: "#/components/schemas/FrameworkOrderBy"
-          description: Framework order by
+          type: array
+          items:
+            $ref: "#/components/schemas/FrameworkOrderBy"
+          description: Framework order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -3654,8 +3684,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Organization ID
         order_by:
-          $ref: "#/components/schemas/AssetOrderBy"
-          description: Asset order by
+          type: array
+          items:
+            $ref: "#/components/schemas/AssetOrderBy"
+          description: Asset order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -3885,8 +3917,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Asset ID
         order_by:
-          $ref: "#/components/schemas/AssetChangeEventOrderBy"
-          description: Asset change event order by
+          type: array
+          items:
+            $ref: "#/components/schemas/AssetChangeEventOrderBy"
+          description: Asset change event order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -4155,8 +4189,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Organization ID
         order_by:
-          $ref: "#/components/schemas/DeviceOrderBy"
-          description: Device order by
+          type: array
+          items:
+            $ref: "#/components/schemas/DeviceOrderBy"
+          description: Device order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Number of devices to return in this page.
@@ -4420,8 +4456,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Organization ID
         order_by:
-          $ref: "#/components/schemas/DatumOrderBy"
-          description: Datum order by
+          type: array
+          items:
+            $ref: "#/components/schemas/DatumOrderBy"
+          description: Datum order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -4698,8 +4736,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Organization ID
         order_by:
-          $ref: "#/components/schemas/FindingOrderBy"
-          description: Finding order by
+          type: array
+          items:
+            $ref: "#/components/schemas/FindingOrderBy"
+          description: Finding order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -5001,8 +5041,10 @@ components:
           type: integer
           description: Page size
         order_by:
-          $ref: "#/components/schemas/AuditOrderBy"
-          description: Audit order by
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditOrderBy"
+          description: Audit order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
 
     ListFindingAuditsOutput:
       type: object
@@ -5082,8 +5124,10 @@ components:
           type: integer
           description: Page size
         order_by:
-          $ref: "#/components/schemas/TaskOrderBy"
-          description: Task order by
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskOrderBy"
+          description: Task order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
 
     ListFindingTasksOutput:
       type: object
@@ -5216,8 +5260,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Organization ID
         order_by:
-          $ref: "#/components/schemas/ObligationOrderBy"
-          description: Obligation order by
+          type: array
+          items:
+            $ref: "#/components/schemas/ObligationOrderBy"
+          description: Obligation order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -5504,8 +5550,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Organization ID
         order_by:
-          $ref: "#/components/schemas/BusinessFunctionOrderBy"
-          description: Business function order by
+          type: array
+          items:
+            $ref: "#/components/schemas/BusinessFunctionOrderBy"
+          description: Business function order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -5847,8 +5895,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Organization ID
         order_by:
-          $ref: "#/components/schemas/AiSystemOrderBy"
-          description: AI system order by
+          type: array
+          items:
+            $ref: "#/components/schemas/AiSystemOrderBy"
+          description: AI system order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -6275,8 +6325,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Organization ID
         order_by:
-          $ref: "#/components/schemas/ProcessingActivityOrderBy"
-          description: Order by
+          type: array
+          items:
+            $ref: "#/components/schemas/ProcessingActivityOrderBy"
+          description: Order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -6576,7 +6628,10 @@ components:
         organization_id:
           $ref: "#/components/schemas/GID"
         order_by:
-          $ref: "#/components/schemas/DataProtectionImpactAssessmentOrderBy"
+          type: array
+          items:
+            $ref: "#/components/schemas/DataProtectionImpactAssessmentOrderBy"
+          description: Order. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
         cursor:
@@ -6751,7 +6806,10 @@ components:
         organization_id:
           $ref: "#/components/schemas/GID"
         order_by:
-          $ref: "#/components/schemas/TransferImpactAssessmentOrderBy"
+          type: array
+          items:
+            $ref: "#/components/schemas/TransferImpactAssessmentOrderBy"
+          description: Order. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
         cursor:
@@ -7069,8 +7127,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Organization ID
         order_by:
-          $ref: "#/components/schemas/AuditOrderBy"
-          description: Audit order by
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditOrderBy"
+          description: Audit order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -7313,8 +7373,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Organization ID
         order_by:
-          $ref: "#/components/schemas/AuditProgramOrderBy"
-          description: Audit program order by
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditProgramOrderBy"
+          description: Audit program order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -7582,8 +7644,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Organization ID
         order_by:
-          $ref: "#/components/schemas/ControlOrderBy"
-          description: Control order by
+          type: array
+          items:
+            $ref: "#/components/schemas/ControlOrderBy"
+          description: Control order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -7781,8 +7845,10 @@ components:
           type: integer
           description: Page size
         order_by:
-          $ref: "#/components/schemas/ObligationOrderBy"
-          description: Obligation order by
+          type: array
+          items:
+            $ref: "#/components/schemas/ObligationOrderBy"
+          description: Obligation order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
 
     ListControlObligationsOutput:
       type: object
@@ -7812,8 +7878,10 @@ components:
           type: integer
           description: Page size
         order_by:
-          $ref: "#/components/schemas/InternalControlOrderBy"
-          description: Internal control order by
+          type: array
+          items:
+            $ref: "#/components/schemas/InternalControlOrderBy"
+          description: Internal control order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
 
     ListControlInternalControlsOutput:
       type: object
@@ -7843,8 +7911,10 @@ components:
           type: integer
           description: Page size
         order_by:
-          $ref: "#/components/schemas/DocumentOrderBy"
-          description: Document order by
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentOrderBy"
+          description: Document order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
 
     ListControlDocumentsOutput:
       type: object
@@ -7874,8 +7944,10 @@ components:
           type: integer
           description: Page size
         order_by:
-          $ref: "#/components/schemas/AuditOrderBy"
-          description: Audit order by
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditOrderBy"
+          description: Audit order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
 
     ListControlAuditsOutput:
       type: object
@@ -7905,8 +7977,10 @@ components:
           type: integer
           description: Page size
         order_by:
-          $ref: "#/components/schemas/ObligationOrderBy"
-          description: Obligation order by
+          type: array
+          items:
+            $ref: "#/components/schemas/ObligationOrderBy"
+          description: Obligation order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
 
     ListRiskObligationsOutput:
       type: object
@@ -7936,8 +8010,10 @@ components:
           type: integer
           description: Page size
         order_by:
-          $ref: "#/components/schemas/InternalControlOrderBy"
-          description: Internal control order by
+          type: array
+          items:
+            $ref: "#/components/schemas/InternalControlOrderBy"
+          description: Internal control order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
 
     ListRiskInternalControlsOutput:
       type: object
@@ -8874,8 +8950,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Internal control ID
         order_by:
-          $ref: "#/components/schemas/TaskOrderBy"
-          description: Task order by
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskOrderBy"
+          description: Task order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -9202,8 +9280,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Task ID
         order_by:
-          $ref: "#/components/schemas/TaskCommentOrderBy"
-          description: Task comment order by
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskCommentOrderBy"
+          description: Task comment order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -9406,8 +9486,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Task ID
         order_by:
-          $ref: "#/components/schemas/TaskActivityOrderBy"
-          description: Task activity order by
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskActivityOrderBy"
+          description: Task activity order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -9860,8 +9942,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Organization ID
         order_by:
-          $ref: "#/components/schemas/DocumentOrderBy"
-          description: Document order by
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentOrderBy"
+          description: Document order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -10331,8 +10415,10 @@ components:
           type: boolean
           description: When set, return only threads of suggestions that were (true) or were not (false) rejected automatically, which includes suggestions abandoned when their creation failed. A thread without a suggestion was not.
         order_by:
-          $ref: "#/components/schemas/DocumentCommentThreadOrderBy"
-          description: Comment thread order
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentCommentThreadOrderBy"
+          description: Comment thread order. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -10379,8 +10465,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Comment thread ID
         order_by:
-          $ref: "#/components/schemas/DocumentCommentOrderBy"
-          description: Comment order
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentCommentOrderBy"
+          description: Comment order. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -10563,8 +10651,10 @@ components:
           $ref: "#/components/schemas/DocumentSuggestionStatus"
           description: When set, return only suggestions with this status
         order_by:
-          $ref: "#/components/schemas/DocumentSuggestionOrderBy"
-          description: Suggestion order
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentSuggestionOrderBy"
+          description: Suggestion order. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -11200,8 +11290,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Document ID
         order_by:
-          $ref: "#/components/schemas/DocumentRevisionOrderBy"
-          description: Session order by (defaults to ENDED_AT descending)
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentRevisionOrderBy"
+          description: Session order by (defaults to ENDED_AT descending). Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -11384,8 +11476,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Document version ID
         order_by:
-          $ref: "#/components/schemas/DocumentVersionSignatureOrderBy"
-          description: Document version signature order by
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentVersionSignatureOrderBy"
+          description: Document version signature order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -11564,8 +11658,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Document version ID
         order_by:
-          $ref: "#/components/schemas/DocumentVersionApprovalQuorumOrderBy"
-          description: Order by
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentVersionApprovalQuorumOrderBy"
+          description: Order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -11612,8 +11708,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Approval quorum ID
         order_by:
-          $ref: "#/components/schemas/DocumentVersionApprovalDecisionOrderBy"
-          description: Order by
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentVersionApprovalDecisionOrderBy"
+          description: Order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -11823,8 +11921,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Organization ID
         order_by:
-          $ref: "#/components/schemas/WebhookSubscriptionOrderBy"
-          description: Order by
+          type: array
+          items:
+            $ref: "#/components/schemas/WebhookSubscriptionOrderBy"
+          description: Order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -11944,8 +12044,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Webhook subscription ID
         order_by:
-          $ref: "#/components/schemas/WebhookEventOrderBy"
-          description: Order by
+          type: array
+          items:
+            $ref: "#/components/schemas/WebhookEventOrderBy"
+          description: Order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -12033,8 +12135,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Organization ID
         order_by:
-          $ref: "#/components/schemas/StatementOfApplicabilityOrderBy"
-          description: Order by
+          type: array
+          items:
+            $ref: "#/components/schemas/StatementOfApplicabilityOrderBy"
+          description: Order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -12608,8 +12712,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Statement of applicability ID
         order_by:
-          $ref: "#/components/schemas/ApplicabilityStatementOrderBy"
-          description: Order by
+          type: array
+          items:
+            $ref: "#/components/schemas/ApplicabilityStatementOrderBy"
+          description: Order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -13026,8 +13132,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Organization ID
         order_by:
-          $ref: "#/components/schemas/AccessReviewCampaignOrderBy"
-          description: Order by
+          type: array
+          items:
+            $ref: "#/components/schemas/AccessReviewCampaignOrderBy"
+          description: Order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -13058,8 +13166,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Campaign source snapshot ID. When set, lists entries for that source only and campaign_id is ignored.
         order_by:
-          $ref: "#/components/schemas/AccessReviewEntryOrderBy"
-          description: Order by
+          type: array
+          items:
+            $ref: "#/components/schemas/AccessReviewEntryOrderBy"
+          description: Order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -13290,8 +13400,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Organization ID
         order_by:
-          $ref: "#/components/schemas/AccessReviewSourceOrderBy"
-          description: Order by
+          type: array
+          items:
+            $ref: "#/components/schemas/AccessReviewSourceOrderBy"
+          description: Order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -13839,8 +13951,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Connector ID
         order_by:
-          $ref: "#/components/schemas/ConnectorHealthEventOrderBy"
-          description: Connector health event order by
+          type: array
+          items:
+            $ref: "#/components/schemas/ConnectorHealthEventOrderBy"
+          description: Connector health event order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -14239,8 +14353,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Organization ID
         order_by:
-          $ref: "#/components/schemas/AuditLogEntryOrderBy"
-          description: Audit log entry order by
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditLogEntryOrderBy"
+          description: Audit log entry order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -14530,8 +14646,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Organization ID
         order_by:
-          $ref: "#/components/schemas/RightsRequestOrderBy"
-          description: Rights request order by
+          type: array
+          items:
+            $ref: "#/components/schemas/RightsRequestOrderBy"
+          description: Rights request order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -15095,8 +15213,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Organization ID
         order_by:
-          $ref: "#/components/schemas/CompliancePortalOrderBy"
-          description: Compliance portal order by
+          type: array
+          items:
+            $ref: "#/components/schemas/CompliancePortalOrderBy"
+          description: Compliance portal order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -15420,8 +15540,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Organization ID
         order_by:
-          $ref: "#/components/schemas/EmployeePortalOrderBy"
-          description: Employee portal order by
+          type: array
+          items:
+            $ref: "#/components/schemas/EmployeePortalOrderBy"
+          description: Employee portal order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -15536,8 +15658,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Employee portal ID
         order_by:
-          $ref: "#/components/schemas/EmployeePortalDocumentOrderBy"
-          description: Employee portal document order by
+          type: array
+          items:
+            $ref: "#/components/schemas/EmployeePortalDocumentOrderBy"
+          description: Employee portal document order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -15756,8 +15880,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Compliance portal ID
         order_by:
-          $ref: "#/components/schemas/DocumentOrderBy"
-          description: Document order
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentOrderBy"
+          description: Document order. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -15787,8 +15913,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Compliance portal ID
         order_by:
-          $ref: "#/components/schemas/AuditOrderBy"
-          description: Audit order
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditOrderBy"
+          description: Audit order. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -15818,8 +15946,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Compliance portal ID
         order_by:
-          $ref: "#/components/schemas/ThirdPartyOrderBy"
-          description: Third party order
+          type: array
+          items:
+            $ref: "#/components/schemas/ThirdPartyOrderBy"
+          description: Third party order. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -15849,8 +15979,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Compliance portal ID
         order_by:
-          $ref: "#/components/schemas/CompliancePortalReferenceOrderBy"
-          description: Compliance portal reference order by
+          type: array
+          items:
+            $ref: "#/components/schemas/CompliancePortalReferenceOrderBy"
+          description: Compliance portal reference order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -16088,8 +16220,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Compliance portal ID
         order_by:
-          $ref: "#/components/schemas/CompliancePortalCommitmentGroupOrderBy"
-          description: Commitment group order by
+          type: array
+          items:
+            $ref: "#/components/schemas/CompliancePortalCommitmentGroupOrderBy"
+          description: Commitment group order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -16197,8 +16331,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Commitment group ID
         order_by:
-          $ref: "#/components/schemas/CompliancePortalCommitmentOrderBy"
-          description: Commitment order by
+          type: array
+          items:
+            $ref: "#/components/schemas/CompliancePortalCommitmentOrderBy"
+          description: Commitment order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -16615,8 +16751,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Compliance portal ID
         order_by:
-          $ref: "#/components/schemas/CompliancePortalFileOrderBy"
-          description: Compliance portal file order by
+          type: array
+          items:
+            $ref: "#/components/schemas/CompliancePortalFileOrderBy"
+          description: Compliance portal file order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -16664,8 +16802,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Compliance portal ID
         order_by:
-          $ref: "#/components/schemas/ComplianceCustomLinkOrderBy"
-          description: Compliance custom link order by
+          type: array
+          items:
+            $ref: "#/components/schemas/ComplianceCustomLinkOrderBy"
+          description: Compliance custom link order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -18836,8 +18976,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: SCIM configuration ID
         order_by:
-          $ref: "#/components/schemas/SCIMEventOrderBy"
-          description: SCIM event order by
+          type: array
+          items:
+            $ref: "#/components/schemas/SCIMEventOrderBy"
+          description: SCIM event order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -19224,8 +19366,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Organization ID
         order_by:
-          $ref: "#/components/schemas/RiskAnalysisOrderBy"
-          description: Order by
+          type: array
+          items:
+            $ref: "#/components/schemas/RiskAnalysisOrderBy"
+          description: Order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -19396,8 +19540,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Risk analysis ID
         order_by:
-          $ref: "#/components/schemas/RiskAnalysisDiagramOrderBy"
-          description: Order by
+          type: array
+          items:
+            $ref: "#/components/schemas/RiskAnalysisDiagramOrderBy"
+          description: Order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -19521,8 +19667,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Risk analysis diagram ID
         order_by:
-          $ref: "#/components/schemas/RiskAnalysisNodeOrderBy"
-          description: Order by
+          type: array
+          items:
+            $ref: "#/components/schemas/RiskAnalysisNodeOrderBy"
+          description: Order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -19641,8 +19789,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Risk analysis diagram ID
         order_by:
-          $ref: "#/components/schemas/RiskAnalysisBoundaryOrderBy"
-          description: Order by
+          type: array
+          items:
+            $ref: "#/components/schemas/RiskAnalysisBoundaryOrderBy"
+          description: Order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -19754,8 +19904,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Risk analysis diagram ID
         order_by:
-          $ref: "#/components/schemas/RiskAnalysisProcessOrderBy"
-          description: Order by
+          type: array
+          items:
+            $ref: "#/components/schemas/RiskAnalysisProcessOrderBy"
+          description: Order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -19875,8 +20027,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Risk analysis diagram ID
         order_by:
-          $ref: "#/components/schemas/RiskAnalysisThreatOrderBy"
-          description: Order by
+          type: array
+          items:
+            $ref: "#/components/schemas/RiskAnalysisThreatOrderBy"
+          description: Order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -19996,8 +20150,10 @@ components:
           $ref: "#/components/schemas/GID"
           description: Risk analysis diagram ID
         order_by:
-          $ref: "#/components/schemas/RiskAnalysisScenarioOrderBy"
-          description: Order by
+          type: array
+          items:
+            $ref: "#/components/schemas/RiskAnalysisScenarioOrderBy"
+          description: Order by. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
           description: Page size
@@ -20308,7 +20464,10 @@ components:
         mailing_list_id:
           $ref: "#/components/schemas/GID"
         order_by:
-          $ref: "#/components/schemas/MailingListSubscriberOrderBy"
+          type: array
+          items:
+            $ref: "#/components/schemas/MailingListSubscriberOrderBy"
+          description: Order. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
         cursor:
@@ -20367,7 +20526,10 @@ components:
         mailing_list_id:
           $ref: "#/components/schemas/GID"
         order_by:
-          $ref: "#/components/schemas/MailingListUpdateOrderBy"
+          type: array
+          items:
+            $ref: "#/components/schemas/MailingListUpdateOrderBy"
+          description: Order. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
         cursor:
@@ -20523,7 +20685,10 @@ components:
         tracker_pattern_id:
           $ref: "#/components/schemas/GID"
         order_by:
-          $ref: "#/components/schemas/DetectedTrackerOrderBy"
+          type: array
+          items:
+            $ref: "#/components/schemas/DetectedTrackerOrderBy"
+          description: Order. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
         cursor:
@@ -20590,7 +20755,10 @@ components:
         compliance_portal_id:
           $ref: "#/components/schemas/GID"
         order_by:
-          $ref: "#/components/schemas/CompliancePortalFrameworkOrderBy"
+          type: array
+          items:
+            $ref: "#/components/schemas/CompliancePortalFrameworkOrderBy"
+          description: Order. Most significant first; each later entry breaks ties in the ones before it (at most 4)
         size:
           type: integer
         cursor:
