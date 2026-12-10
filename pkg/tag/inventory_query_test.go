@@ -127,6 +127,39 @@ func TestParseInventoryAssetQuery(t *testing.T) {
 	)
 
 	t.Run(
+		"illegal quote before a tag clause matches nothing",
+		func(t *testing.T) {
+			t.Parallel()
+
+			for _, raw := range []string{
+				`"open tag:Production`,
+				`"a\q" tag:Production`,
+				`Office "tag:Production`,
+			} {
+				parsed := tag.ParseInventoryAssetQuery(raw)
+
+				assert.True(t, parsed.Exclude, raw)
+				assert.Empty(t, parsed.TagNames, raw)
+				assert.Nil(t, parsed.Text, raw)
+			}
+		},
+	)
+
+	t.Run(
+		"unterminated quote without a tag clause stays a name match",
+		func(t *testing.T) {
+			t.Parallel()
+
+			parsed := tag.ParseInventoryAssetQuery(`"open`)
+
+			require.NotNil(t, parsed.Text)
+			assert.Equal(t, `"open`, *parsed.Text)
+			assert.Empty(t, parsed.TagNames)
+			assert.False(t, parsed.Exclude)
+		},
+	)
+
+	t.Run(
 		"rejected tag query matches nothing",
 		func(t *testing.T) {
 			t.Parallel()

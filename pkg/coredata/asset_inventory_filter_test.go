@@ -57,4 +57,11 @@ func TestInventoryAssetFilter_SQLArguments_IncludesTagQuery(t *testing.T) {
 	assert.Nil(t, untagged["filter_tag_names"])
 	assert.Equal(t, 0, untagged["filter_tag_count"])
 	assert.Equal(t, false, untagged["filter_exclude"])
+
+	repeated := coredata.NewInventoryAssetFilter(nil, nil, nil, nil).
+		WithTagQuery([]string{"Production", "Production", "EU", "Production"}, false)
+	repeatedArgs := repeated.SQLArguments()
+
+	assert.Equal(t, []string{"Production", "EU"}, repeatedArgs["filter_tag_names"])
+	assert.Equal(t, 2, repeatedArgs["filter_tag_count"])
 }

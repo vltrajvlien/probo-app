@@ -73,15 +73,33 @@ func (f *InventoryAssetFilter) WithTagQuery(names []string, exclude bool) *Inven
 		f = NewInventoryAssetFilter(nil, nil, nil, nil)
 	}
 
-	if len(names) == 0 {
-		f.tagNames = nil
-	} else {
-		f.tagNames = append([]string(nil), names...)
-	}
-
+	f.tagNames = uniqueTagNames(names)
 	f.exclude = exclude
 
 	return f
+}
+
+// uniqueTagNames keeps the first occurrence of each name. The SQL
+// compares COUNT(DISTINCT tag_id) with the length of this list, so a
+// repeated name would match no rows.
+func uniqueTagNames(names []string) []string {
+	if len(names) == 0 {
+		return nil
+	}
+
+	seen := make(map[string]struct{}, len(names))
+	unique := make([]string, 0, len(names))
+
+	for _, name := range names {
+		if _, ok := seen[name]; ok {
+			continue
+		}
+
+		seen[name] = struct{}{}
+		unique = append(unique, name)
+	}
+
+	return unique
 }
 
 func (f *InventoryAssetFilter) SQLFragment() string {

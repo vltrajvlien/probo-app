@@ -42,6 +42,8 @@ type InventoryAssetQuery struct {
 // A query with no tag: clause stays a name match, including other qualifiers.
 // A tag: clause uses the same language as search: every tag:name must match,
 // quoted names are kept, and type: other than asset matches nothing.
+// An illegal quote before tag: matches nothing. A quote with no tag: stays
+// a name match.
 func ParseInventoryAssetQuery(raw string) InventoryAssetQuery {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
@@ -80,12 +82,41 @@ func hasTagQualifier(raw string) bool {
 			return true
 		}
 
-		if tok.Kind == searchquery.EOF || tok.Kind == searchquery.Illegal {
+		if tok.Kind == searchquery.Illegal {
+			return rawHasTagQualifier(raw[tok.Pos:])
+		}
+
+		if tok.Kind == searchquery.EOF {
 			return false
 		}
 
 		previous = tok
 		seen = true
+	}
+}
+
+// rawHasTagQualifier reports a tag: clause inside text the lexer could not
+// finish, such as an unterminated quote that swallowed the clause.
+func rawHasTagQualifier(raw string) bool {
+	for i := 0; i+len("tag:") <= len(raw); i++ {
+		if raw[i:i+len("tag:")] != "tag:" {
+			continue
+		}
+
+		if i == 0 || isTagBoundary(raw[i-1]) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func isTagBoundary(ch byte) bool {
+	switch ch {
+	case ' ', '\t', '\r', '\n', ':', '=', '"':
+		return true
+	default:
+		return false
 	}
 }
 
