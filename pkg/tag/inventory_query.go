@@ -21,6 +21,7 @@
 package tag
 
 import (
+	"slices"
 	"strings"
 
 	"go.probo.inc/probo/pkg/coredata"
@@ -139,13 +140,7 @@ func excludesAssets(entityTypes []uint16) bool {
 		return false
 	}
 
-	for _, entityType := range entityTypes {
-		if entityType == coredata.AssetEntityType {
-			return false
-		}
-	}
-
-	return true
+	return !slices.Contains(entityTypes, coredata.AssetEntityType)
 }
 
 func selectorNames(selectors []coredata.TagSelector) []string {
