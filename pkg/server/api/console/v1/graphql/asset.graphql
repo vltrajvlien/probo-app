@@ -81,6 +81,12 @@ input AssetOrder
 }
 
 input InventoryAssetFilter {
+    """
+    Case-insensitive name match. tag:name requires that tag, and
+    repeating it requires every tag. Quoted names are allowed.
+    type: is read with tag: the same way as search, so a type other
+    than asset matches nothing in this list.
+    """
     query: String
     providers: [ConnectorProvider!]
     kinds: [String!]
