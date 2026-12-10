@@ -74,7 +74,9 @@ func ParseInventoryAssetQuery(raw string) InventoryAssetQuery {
 
 func hasTagQualifier(raw string) bool {
 	lexer := searchquery.NewLexer(raw)
+
 	var previous searchquery.Token
+
 	seen := false
 
 	for {
