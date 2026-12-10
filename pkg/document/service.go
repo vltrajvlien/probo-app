@@ -18,7 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-package probo
+package document
 
 import (
 	"archive/zip"
@@ -45,6 +45,7 @@ import (
 	"go.probo.inc/probo/pkg/coredata"
 	"go.probo.inc/probo/pkg/docgen"
 	"go.probo.inc/probo/pkg/esign"
+	"go.probo.inc/probo/pkg/filemanager"
 	"go.probo.inc/probo/pkg/gid"
 	"go.probo.inc/probo/pkg/html2pdf"
 	"go.probo.inc/probo/pkg/mail"
@@ -57,13 +58,24 @@ import (
 	webhooktypes "go.probo.inc/probo/pkg/webhook/types"
 )
 
-const DocumentSignatureConsentText = "By clicking \"Review and sign\", I consent to sign this document electronically and agree that my electronic signature has the same legal validity as a handwritten signature."
+const (
+	TitleMaxLength = 1000
+
+	DocumentSignatureConsentText = "By clicking \"Review and sign\", I consent to sign this document electronically and agree that my electronic signature has the same legal validity as a handwritten signature."
+)
 
 type (
-	DocumentService struct {
-		svc               *Service
+	Service struct {
+		pg                *pg.Client
+		s3                *s3.Client
+		bucket            string
+		baseURL           string
+		fileManager       *filemanager.Service
+		esign             *esign.Service
 		collaboration     *collaboration.Service
 		html2pdfConverter *html2pdf.Converter
+		logger            *log.Logger
+		Approvals         *ApprovalService
 	}
 
 	ErrSignatureNotCancellable struct {
@@ -319,13 +331,63 @@ func (e ErrProfileContractEnded) Error() string {
 	return fmt.Sprintf("cannot use profile %q: contract has ended", e.ProfileID)
 }
 
-func (s *DocumentService) Get(
+func NewService(
+	pgClient *pg.Client,
+	s3Client *s3.Client,
+	bucket string,
+	baseURL string,
+	fileManager *filemanager.Service,
+	esignService *esign.Service,
+	collaborationService *collaboration.Service,
+	html2pdfConverter *html2pdf.Converter,
+	logger *log.Logger,
+) *Service {
+	svc := &Service{
+		pg:                pgClient,
+		s3:                s3Client,
+		bucket:            bucket,
+		baseURL:           baseURL,
+		fileManager:       fileManager,
+		esign:             esignService,
+		collaboration:     collaborationService,
+		html2pdfConverter: html2pdfConverter,
+		logger:            logger,
+	}
+	svc.Approvals = &ApprovalService{svc: svc}
+
+	return svc
+}
+
+func (s *Service) Collaboration() *collaboration.Service {
+	return s.collaboration
+}
+
+type PreparedExport = preparedDocumentExport
+
+func (s *Service) PrepareExport(
+	ctx context.Context,
+	conn pg.Querier,
+	scope coredata.Scoper,
+	documentVersionID gid.GID,
+	options ExportPDFOptions,
+) (*PreparedExport, error) {
+	return prepareDocumentExport(ctx, conn, scope, documentVersionID, options, s.logger)
+}
+
+func (s *Service) RenderPreparedExport(
+	ctx context.Context,
+	prepared *PreparedExport,
+) ([]byte, error) {
+	return renderPreparedDocumentExport(ctx, s, s.html2pdfConverter, prepared)
+}
+
+func (s *Service) Get(
 	ctx context.Context, scope coredata.Scoper,
 	documentID gid.GID,
 ) (*coredata.Document, error) {
 	document := &coredata.Document{}
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) error {
 			return document.LoadByID(ctx, conn, scope, documentID)
@@ -338,14 +400,14 @@ func (s *DocumentService) Get(
 	return document, nil
 }
 
-func (s *DocumentService) LiveContent(
+func (s *Service) LiveContent(
 	ctx context.Context,
 	scope coredata.Scoper,
 	documentID gid.GID,
 ) (string, error) {
 	var content string
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) error {
 			document := &coredata.Document{}
@@ -367,13 +429,13 @@ func (s *DocumentService) LiveContent(
 	return content, nil
 }
 
-func (s *DocumentService) GetDefaultApprovers(
+func (s *Service) GetDefaultApprovers(
 	ctx context.Context, scope coredata.Scoper,
 	documentID gid.GID,
 ) (coredata.MembershipProfiles, error) {
 	var approvers coredata.DocumentDefaultApprovers
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) error {
 			return approvers.LoadByDocumentID(ctx, conn, scope, documentID)
@@ -394,7 +456,7 @@ func (s *DocumentService) GetDefaultApprovers(
 
 	var profiles coredata.MembershipProfiles
 
-	err = s.svc.pg.WithConn(
+	err = s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) error {
 			if err := profiles.LoadByIDs(ctx, conn, scope, profileIDs); err != nil && !errors.Is(err, coredata.ErrResourceNotFound) {
@@ -411,13 +473,13 @@ func (s *DocumentService) GetDefaultApprovers(
 	return profiles, nil
 }
 
-func (s *DocumentService) GetByIDs(
+func (s *Service) GetByIDs(
 	ctx context.Context, scope coredata.Scoper,
 	documentIDs ...gid.GID,
 ) (coredata.Documents, error) {
 	var documents coredata.Documents
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) error {
 			if err := documents.LoadByIDs(
@@ -439,14 +501,14 @@ func (s *DocumentService) GetByIDs(
 	return documents, nil
 }
 
-func (s *DocumentService) GetWithFilter(
+func (s *Service) GetWithFilter(
 	ctx context.Context, scope coredata.Scoper,
 	documentID gid.GID,
 	filter *coredata.DocumentFilter,
 ) (*coredata.Document, error) {
 	document := &coredata.Document{}
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) error {
 			err := document.LoadByIDWithFilter(ctx, conn, scope, documentID, filter)
@@ -464,14 +526,14 @@ func (s *DocumentService) GetWithFilter(
 	return document, nil
 }
 
-func (s *DocumentService) PublishVersionWithDefaultApprovers(
+func (s *Service) PublishVersionWithDefaultApprovers(
 	ctx context.Context,
 	scope coredata.Scoper,
 	req PublishDocumentRequest,
 ) (*PublishDocumentResult, error) {
 	var result *PublishDocumentResult
 
-	err := s.svc.pg.WithTx(
+	err := s.pg.WithTx(
 		ctx,
 		func(ctx context.Context, tx pg.Tx) error {
 			if !req.Minor && req.ApproverIDs == nil {
@@ -517,14 +579,14 @@ func (s *DocumentService) PublishVersionWithDefaultApprovers(
 //
 // A non-nil ApproverIDs also replaces the document's default approvers, even
 // when the list is empty, unless KeepDefaultApprovers is set.
-func (s *DocumentService) PublishVersion(
+func (s *Service) PublishVersion(
 	ctx context.Context,
 	scope coredata.Scoper,
 	req PublishDocumentRequest,
 ) (*PublishDocumentResult, error) {
 	var result *PublishDocumentResult
 
-	err := s.svc.pg.WithTx(
+	err := s.pg.WithTx(
 		ctx,
 		func(ctx context.Context, tx pg.Tx) error {
 			publishResult, err := s.publish(ctx, scope, tx, req)
@@ -544,7 +606,7 @@ func (s *DocumentService) PublishVersion(
 	return result, nil
 }
 
-func (s *DocumentService) publish(
+func (s *Service) publish(
 	ctx context.Context,
 	scope coredata.Scoper,
 	tx pg.Tx,
@@ -565,7 +627,7 @@ func (s *DocumentService) publish(
 		return nil, fmt.Errorf("cannot lock collaboration document: %w", err)
 	}
 
-	if err := s.ensureNoPendingApproval(ctx, scope, tx, req.DocumentID); err != nil {
+	if err := s.EnsureNoPendingApproval(ctx, scope, tx, req.DocumentID); err != nil {
 		return nil, err
 	}
 
@@ -637,7 +699,7 @@ func (s *DocumentService) publish(
 	return result, nil
 }
 
-func (s *DocumentService) requestApproval(
+func (s *Service) requestApproval(
 	ctx context.Context,
 	scope coredata.Scoper,
 	tx pg.Tx,
@@ -657,7 +719,7 @@ func (s *DocumentService) requestApproval(
 		}
 	}
 
-	version, err := s.insertSnapshot(
+	version, err := s.InsertSnapshot(
 		ctx,
 		scope,
 		tx,
@@ -670,7 +732,7 @@ func (s *DocumentService) requestApproval(
 		return err
 	}
 
-	quorum, err := s.svc.DocumentApprovals.RequestApproval(ctx, scope, tx, document, version, req.ApproverIDs, &req.Changelog)
+	quorum, err := s.Approvals.RequestApproval(ctx, scope, tx, document, version, req.ApproverIDs, &req.Changelog)
 	if err != nil {
 		return fmt.Errorf("cannot request approval: %w", err)
 	}
@@ -679,7 +741,7 @@ func (s *DocumentService) requestApproval(
 	result.Version = version
 	result.Quorum = quorum
 
-	if err := s.emitDocumentEvent(
+	if err := s.EmitDocumentEvent(
 		ctx,
 		scope,
 		tx,
@@ -696,7 +758,7 @@ func (s *DocumentService) requestApproval(
 	return nil
 }
 
-func (s *DocumentService) Create(
+func (s *Service) Create(
 	ctx context.Context, scope coredata.Scoper,
 	req CreateDocumentRequest,
 ) (*coredata.Document, error) {
@@ -732,7 +794,7 @@ func (s *DocumentService) Create(
 		UpdatedAt:      now,
 	}
 
-	err := s.svc.pg.WithTx(
+	err := s.pg.WithTx(
 		ctx,
 		func(ctx context.Context, conn pg.Tx) error {
 			if err := organization.LoadByID(ctx, conn, scope, req.OrganizationID); err != nil {
@@ -792,7 +854,7 @@ func (s *DocumentService) Create(
 				}
 			}
 
-			if err := s.emitDocumentEvent(ctx, scope, conn, documentID, coredata.WebhookEventTypeDocumentCreated, nil, nil, nil, nil); err != nil {
+			if err := s.EmitDocumentEvent(ctx, scope, conn, documentID, coredata.WebhookEventTypeDocumentCreated, nil, nil, nil, nil); err != nil {
 				return fmt.Errorf("cannot emit document created webhook: %w", err)
 			}
 
@@ -806,7 +868,7 @@ func (s *DocumentService) Create(
 	return document, nil
 }
 
-func (s *DocumentService) SignDocumentVersionByIdentity(
+func (s *Service) SignDocumentVersionByIdentity(
 	ctx context.Context, scope coredata.Scoper,
 	req SignDocumentVersionRequest,
 ) (*coredata.DocumentVersionSignature, error) {
@@ -816,7 +878,7 @@ func (s *DocumentService) SignDocumentVersionByIdentity(
 		documentVersionSignature *coredata.DocumentVersionSignature
 	)
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) error {
 			documentVersion = &coredata.DocumentVersion{}
@@ -869,7 +931,7 @@ func (s *DocumentService) SignDocumentVersionByIdentity(
 	fileRecord := &coredata.File{
 		ID:             gid.New(scope.GetTenantID(), coredata.FileEntityType),
 		OrganizationID: documentVersion.OrganizationID,
-		BucketName:     s.svc.bucket,
+		BucketName:     s.bucket,
 		MimeType:       "application/pdf",
 		FileName:       fmt.Sprintf("signature-%s.pdf", documentVersionSignature.ID),
 		FileKey:        uuid.MustNewV4().String(),
@@ -878,7 +940,7 @@ func (s *DocumentService) SignDocumentVersionByIdentity(
 		UpdatedAt:      now,
 	}
 
-	fileSize, err := s.svc.fileManager.PutFile(
+	fileSize, err := s.fileManager.PutFile(
 		ctx,
 		fileRecord,
 		bytes.NewReader(pdfData),
@@ -896,7 +958,7 @@ func (s *DocumentService) SignDocumentVersionByIdentity(
 
 	signatureID := documentVersionSignature.ID
 
-	err = s.svc.pg.WithTx(
+	err = s.pg.WithTx(
 		ctx,
 		func(ctx context.Context, tx pg.Tx) error {
 			documentVersion = &coredata.DocumentVersion{}
@@ -930,7 +992,7 @@ func (s *DocumentService) SignDocumentVersionByIdentity(
 				return fmt.Errorf("cannot insert signature file record: %w", err)
 			}
 
-			esig, err := s.svc.esign.CreateAndAcceptSignature(
+			esig, err := s.esign.CreateAndAcceptSignature(
 				ctx,
 				tx,
 				&esign.CreateAndAcceptSignatureRequest{
@@ -970,7 +1032,7 @@ func (s *DocumentService) SignDocumentVersionByIdentity(
 				return fmt.Errorf("cannot resolve signature notification: %w", err)
 			}
 
-			if err := s.emitDocumentEvent(
+			if err := s.EmitDocumentEvent(
 				ctx,
 				scope,
 				tx,
@@ -994,13 +1056,13 @@ func (s *DocumentService) SignDocumentVersionByIdentity(
 	return documentVersionSignature, nil
 }
 
-func (s *DocumentService) GetVersionSignature(
+func (s *Service) GetVersionSignature(
 	ctx context.Context, scope coredata.Scoper,
 	signatureID gid.GID,
 ) (*coredata.DocumentVersionSignature, error) {
 	documentVersionSignature := &coredata.DocumentVersionSignature{}
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) error {
 			return documentVersionSignature.LoadByID(ctx, conn, scope, signatureID)
@@ -1013,13 +1075,13 @@ func (s *DocumentService) GetVersionSignature(
 	return documentVersionSignature, nil
 }
 
-func (s *DocumentService) BulkRequestSignatures(
+func (s *Service) BulkRequestSignatures(
 	ctx context.Context, scope coredata.Scoper,
 	req BulkRequestSignaturesRequest,
 ) ([]*coredata.DocumentVersionSignature, error) {
 	var signatures []*coredata.DocumentVersionSignature
 
-	err := s.svc.pg.WithTx(
+	err := s.pg.WithTx(
 		ctx,
 		func(ctx context.Context, tx pg.Tx) error {
 			profiles := &coredata.MembershipProfiles{}
@@ -1087,7 +1149,7 @@ func (s *DocumentService) BulkRequestSignatures(
 	return signatures, nil
 }
 
-func (s *DocumentService) createSignatureRequestInTx(
+func (s *Service) createSignatureRequestInTx(
 	ctx context.Context, scope coredata.Scoper,
 	tx pg.Tx,
 	document *coredata.Document,
@@ -1157,13 +1219,13 @@ func (s *DocumentService) createSignatureRequestInTx(
 	return documentVersionSignature, true, nil
 }
 
-func (s *DocumentService) RequestSignature(
+func (s *Service) RequestSignature(
 	ctx context.Context, scope coredata.Scoper,
 	req RequestSignatureRequest,
 ) (*coredata.DocumentVersionSignature, error) {
 	var signature *coredata.DocumentVersionSignature
 
-	err := s.svc.pg.WithTx(
+	err := s.pg.WithTx(
 		ctx,
 		func(ctx context.Context, tx pg.Tx) error {
 			documentVersion := &coredata.DocumentVersion{}
@@ -1214,7 +1276,7 @@ func (s *DocumentService) RequestSignature(
 				return nil
 			}
 
-			if err := s.emitDocumentEvent(
+			if err := s.EmitDocumentEvent(
 				ctx,
 				scope,
 				tx,
@@ -1238,7 +1300,7 @@ func (s *DocumentService) RequestSignature(
 	return signature, nil
 }
 
-func (s *DocumentService) ListSignatures(
+func (s *Service) ListSignatures(
 	ctx context.Context, scope coredata.Scoper,
 	documentVersionID gid.GID,
 	cursor *page.Cursor[coredata.DocumentVersionSignatureOrderField],
@@ -1246,7 +1308,7 @@ func (s *DocumentService) ListSignatures(
 ) (*page.Page[*coredata.DocumentVersionSignature, coredata.DocumentVersionSignatureOrderField], error) {
 	var documentVersionSignatures coredata.DocumentVersionSignatures
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) error {
 			return documentVersionSignatures.LoadByDocumentVersionID(ctx, conn, scope, documentVersionID, cursor, filter)
@@ -1259,7 +1321,7 @@ func (s *DocumentService) ListSignatures(
 	return page.NewPage(documentVersionSignatures, cursor), nil
 }
 
-func (s *DocumentService) IsVersionSignedByUserEmail(
+func (s *Service) IsVersionSignedByUserEmail(
 	ctx context.Context, scope coredata.Scoper,
 	documentVersionID gid.GID,
 	userEmail mail.Addr,
@@ -1268,7 +1330,7 @@ func (s *DocumentService) IsVersionSignedByUserEmail(
 
 	var signed bool
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) error {
 			var err error
@@ -1291,7 +1353,7 @@ func (s *DocumentService) IsVersionSignedByUserEmail(
 	return signed, nil
 }
 
-func (s *DocumentService) emitDocumentEvent(
+func (s *Service) EmitDocumentEvent(
 	ctx context.Context, scope coredata.Scoper,
 	tx pg.Tx,
 	documentID gid.GID,
@@ -1309,7 +1371,7 @@ func (s *DocumentService) emitDocumentEvent(
 	return s.emitLoadedDocumentEventInTx(ctx, scope, tx, document, eventType, version, signature, quorumID, updatedFrom)
 }
 
-func (s *DocumentService) emitLoadedDocumentEventInTx(
+func (s *Service) emitLoadedDocumentEventInTx(
 	ctx context.Context, scope coredata.Scoper,
 	tx pg.Tx,
 	document *coredata.Document,
@@ -1361,7 +1423,7 @@ func (s *DocumentService) emitLoadedDocumentEventInTx(
 	return nil
 }
 
-func (s *DocumentService) emitDocumentLifecycleEventsInTx(
+func (s *Service) emitDocumentLifecycleEventsInTx(
 	ctx context.Context, scope coredata.Scoper,
 	tx pg.Tx,
 	documentIDs []gid.GID,
@@ -1411,7 +1473,7 @@ func (s *DocumentService) emitDocumentLifecycleEventsInTx(
 	return nil
 }
 
-func (s *DocumentService) loadDocumentApprovalQuorumForWebhook(
+func (s *Service) loadDocumentApprovalQuorumForWebhook(
 	ctx context.Context, scope coredata.Scoper,
 	tx pg.Tx,
 	quorumID gid.GID,
@@ -1448,16 +1510,16 @@ func (s *DocumentService) loadDocumentApprovalQuorumForWebhook(
 	return webhooktypes.NewDocumentApprovalQuorum(quorum, decisions, version, document), nil
 }
 
-func (s *DocumentService) SoftDelete(
+func (s *Service) SoftDelete(
 	ctx context.Context, scope coredata.Scoper,
 	documentID gid.GID,
 ) error {
 	document := coredata.Document{ID: documentID}
 
-	return s.svc.pg.WithTx(
+	return s.pg.WithTx(
 		ctx,
 		func(ctx context.Context, tx pg.Tx) error {
-			if err := s.emitDocumentEvent(ctx, scope, tx, documentID, coredata.WebhookEventTypeDocumentDeleted, nil, nil, nil, nil); err != nil {
+			if err := s.EmitDocumentEvent(ctx, scope, tx, documentID, coredata.WebhookEventTypeDocumentDeleted, nil, nil, nil, nil); err != nil {
 				return fmt.Errorf("cannot emit document deleted webhook: %w", err)
 			}
 
@@ -1482,7 +1544,7 @@ func (s *DocumentService) SoftDelete(
 	)
 }
 
-func (s *DocumentService) BulkSoftDelete(
+func (s *Service) BulkSoftDelete(
 	ctx context.Context, scope coredata.Scoper,
 	documentIDs []gid.GID,
 ) error {
@@ -1492,7 +1554,7 @@ func (s *DocumentService) BulkSoftDelete(
 		documents = append(documents, &coredata.Document{ID: documentID})
 	}
 
-	return s.svc.pg.WithTx(
+	return s.pg.WithTx(
 		ctx,
 		func(ctx context.Context, tx pg.Tx) error {
 			if err := s.emitDocumentLifecycleEventsInTx(ctx, scope, tx, documentIDs, coredata.WebhookEventTypeDocumentDeleted); err != nil {
@@ -1520,7 +1582,7 @@ func (s *DocumentService) BulkSoftDelete(
 	)
 }
 
-func (s *DocumentService) BulkArchive(
+func (s *Service) BulkArchive(
 	ctx context.Context, scope coredata.Scoper,
 	documentIDs []gid.GID,
 ) error {
@@ -1530,7 +1592,7 @@ func (s *DocumentService) BulkArchive(
 		documents = append(documents, &coredata.Document{ID: documentID})
 	}
 
-	return s.svc.pg.WithTx(
+	return s.pg.WithTx(
 		ctx,
 		func(ctx context.Context, tx pg.Tx) error {
 			for _, documentID := range documentIDs {
@@ -1560,7 +1622,7 @@ func (s *DocumentService) BulkArchive(
 	)
 }
 
-func (s *DocumentService) BulkUnarchive(
+func (s *Service) BulkUnarchive(
 	ctx context.Context, scope coredata.Scoper,
 	documentIDs []gid.GID,
 ) error {
@@ -1570,7 +1632,7 @@ func (s *DocumentService) BulkUnarchive(
 		documents = append(documents, &coredata.Document{ID: documentID})
 	}
 
-	return s.svc.pg.WithTx(
+	return s.pg.WithTx(
 		ctx,
 		func(ctx context.Context, tx pg.Tx) error {
 			for _, documentID := range documentIDs {
@@ -1592,7 +1654,7 @@ func (s *DocumentService) BulkUnarchive(
 	)
 }
 
-func (s *DocumentService) deleteDocumentEntityMappings(
+func (s *Service) deleteDocumentEntityMappings(
 	ctx context.Context, scope coredata.Scoper,
 	tx pg.Tx,
 	documentIDs []gid.GID,
@@ -1628,7 +1690,7 @@ func (s *DocumentService) deleteDocumentEntityMappings(
 // generated_documents, statements_of_applicability, and risk_analyses. This must be called
 // inside a transaction before soft-deleting or archiving documents, because
 // those operations are UPDATEs and do not trigger ON DELETE SET NULL.
-func (s *DocumentService) clearDocumentReferences(
+func (s *Service) clearDocumentReferences(
 	ctx context.Context, scope coredata.Scoper,
 	tx pg.Tx,
 	documentIDs []gid.GID,
@@ -1675,7 +1737,7 @@ func (s *DocumentService) clearDocumentReferences(
 	return nil
 }
 
-func (s *DocumentService) RequestExport(
+func (s *Service) RequestExport(
 	ctx context.Context, scope coredata.Scoper,
 	documentIDs []gid.GID,
 	recipientEmail mail.Addr,
@@ -1690,7 +1752,7 @@ func (s *DocumentService) RequestExport(
 		return nil, fmt.Errorf("cannot validate PDF export options: %w", err)
 	}
 
-	err := s.svc.pg.WithTx(ctx, func(ctx context.Context, conn pg.Tx) error {
+	err := s.pg.WithTx(ctx, func(ctx context.Context, conn pg.Tx) error {
 		var organizationID gid.GID
 
 		for _, documentID := range documentIDs {
@@ -1741,14 +1803,14 @@ func (s *DocumentService) RequestExport(
 	return exportJob, nil
 }
 
-func (s *DocumentService) CountVersionsForDocumentID(
+func (s *Service) CountVersionsForDocumentID(
 	ctx context.Context, scope coredata.Scoper,
 	documentID gid.GID,
 	filter *coredata.DocumentVersionFilter,
 ) (int, error) {
 	var count int
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) (err error) {
 			documentVersions := &coredata.DocumentVersions{}
@@ -1764,14 +1826,14 @@ func (s *DocumentService) CountVersionsForDocumentID(
 	return count, nil
 }
 
-func (s *DocumentService) CountSignaturesForVersionID(
+func (s *Service) CountSignaturesForVersionID(
 	ctx context.Context, scope coredata.Scoper,
 	documentVersionID gid.GID,
 	filter *coredata.DocumentVersionSignatureFilter,
 ) (int, error) {
 	var count int
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) (err error) {
 			documentVersionSignatures := &coredata.DocumentVersionSignatures{}
@@ -1787,7 +1849,7 @@ func (s *DocumentService) CountSignaturesForVersionID(
 	return count, nil
 }
 
-func (s *DocumentService) ListVersions(
+func (s *Service) ListVersions(
 	ctx context.Context, scope coredata.Scoper,
 	documentID gid.GID,
 	cursor *page.Cursor[coredata.DocumentVersionOrderField],
@@ -1795,7 +1857,7 @@ func (s *DocumentService) ListVersions(
 ) (*page.Page[*coredata.DocumentVersion, coredata.DocumentVersionOrderField], error) {
 	var documentVersions coredata.DocumentVersions
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) error {
 			err := documentVersions.LoadByDocumentID(ctx, conn, scope, documentID, cursor, filter)
@@ -1813,13 +1875,13 @@ func (s *DocumentService) ListVersions(
 	return page.NewPage(documentVersions, cursor), nil
 }
 
-func (s *DocumentService) GetVersion(
+func (s *Service) GetVersion(
 	ctx context.Context, scope coredata.Scoper,
 	documentVersionID gid.GID,
 ) (*coredata.DocumentVersion, error) {
 	documentVersion := &coredata.DocumentVersion{}
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) error {
 			return documentVersion.LoadByID(ctx, conn, scope, documentVersionID)
@@ -1832,7 +1894,7 @@ func (s *DocumentService) GetVersion(
 	return documentVersion, nil
 }
 
-func (s *DocumentService) GetVersions(
+func (s *Service) GetVersions(
 	ctx context.Context, scope coredata.Scoper,
 	documentVersionIDs []gid.GID,
 ) (coredata.DocumentVersions, error) {
@@ -1842,7 +1904,7 @@ func (s *DocumentService) GetVersions(
 		return documentVersions, nil
 	}
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) error {
 			return documentVersions.LoadByIDs(ctx, conn, scope, documentVersionIDs)
@@ -1873,7 +1935,7 @@ func (s *DocumentService) GetVersions(
 
 // GetVersionTags loads the given versions without their content, for callers
 // that only read their metadata. Versions that are not found are left out.
-func (s *DocumentService) GetVersionTags(
+func (s *Service) GetVersionTags(
 	ctx context.Context, scope coredata.Scoper,
 	documentVersionIDs []gid.GID,
 ) (coredata.DocumentVersions, error) {
@@ -1883,7 +1945,7 @@ func (s *DocumentService) GetVersionTags(
 
 	var documentVersions coredata.DocumentVersions
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) error {
 			return documentVersions.LoadTagsByIDs(ctx, conn, scope, documentVersionIDs)
@@ -1896,14 +1958,14 @@ func (s *DocumentService) GetVersionTags(
 	return documentVersions, nil
 }
 
-func (s *DocumentService) GetPublishedVersion(
+func (s *Service) GetPublishedVersion(
 	ctx context.Context,
 	scope coredata.Scoper,
 	documentID gid.GID,
 ) (*coredata.DocumentVersion, error) {
 	documentVersion := &coredata.DocumentVersion{}
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) error {
 			return documentVersion.LoadLatestPublishedVersion(ctx, conn, scope, documentID)
@@ -1916,14 +1978,14 @@ func (s *DocumentService) GetPublishedVersion(
 	return documentVersion, nil
 }
 
-func (s *DocumentService) GetPendingApprovalVersion(
+func (s *Service) GetPendingApprovalVersion(
 	ctx context.Context,
 	scope coredata.Scoper,
 	documentID gid.GID,
 ) (*coredata.DocumentVersion, error) {
 	documentVersion := &coredata.DocumentVersion{}
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) error {
 			return documentVersion.LoadPendingApprovalByDocumentID(ctx, conn, scope, documentID)
@@ -1936,14 +1998,14 @@ func (s *DocumentService) GetPendingApprovalVersion(
 	return documentVersion, nil
 }
 
-func (s *DocumentService) GetLatestVersion(
+func (s *Service) GetLatestVersion(
 	ctx context.Context,
 	scope coredata.Scoper,
 	documentID gid.GID,
 ) (*coredata.DocumentVersion, error) {
 	documentVersion := &coredata.DocumentVersion{}
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) error {
 			return documentVersion.LoadLatestVersion(ctx, conn, scope, documentID)
@@ -1956,7 +2018,7 @@ func (s *DocumentService) GetLatestVersion(
 	return documentVersion, nil
 }
 
-func (s *DocumentService) IsSigned(
+func (s *Service) IsSigned(
 	ctx context.Context, scope coredata.Scoper,
 	documentID gid.GID,
 	userEmail mail.Addr,
@@ -1965,7 +2027,7 @@ func (s *DocumentService) IsSigned(
 
 	var signed bool
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) error {
 			var err error
@@ -1988,7 +2050,7 @@ func (s *DocumentService) IsSigned(
 	return signed, nil
 }
 
-func (s *DocumentService) GetViewerApprovalState(
+func (s *Service) GetViewerApprovalState(
 	ctx context.Context, scope coredata.Scoper,
 	documentID gid.GID,
 	identityID gid.GID,
@@ -1997,7 +2059,7 @@ func (s *DocumentService) GetViewerApprovalState(
 
 	var state coredata.DocumentVersionApprovalDecisionState
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) error {
 			var err error
@@ -2020,14 +2082,14 @@ func (s *DocumentService) GetViewerApprovalState(
 	return state, nil
 }
 
-func (s *DocumentService) CountForOrganizationID(
+func (s *Service) CountForOrganizationID(
 	ctx context.Context, scope coredata.Scoper,
 	organizationID gid.GID,
 	filter *coredata.DocumentFilter,
 ) (int, error) {
 	var count int
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) (err error) {
 			documents := &coredata.Documents{}
@@ -2047,7 +2109,7 @@ func (s *DocumentService) CountForOrganizationID(
 	return count, nil
 }
 
-func (s *DocumentService) ListByOrganizationID(
+func (s *Service) ListByOrganizationID(
 	ctx context.Context, scope coredata.Scoper,
 	organizationID gid.GID,
 	cursor *page.Cursor[coredata.DocumentOrderField],
@@ -2055,7 +2117,7 @@ func (s *DocumentService) ListByOrganizationID(
 ) (*page.Page[*coredata.Document, coredata.DocumentOrderField], error) {
 	var documents coredata.Documents
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) error {
 			return documents.LoadByOrganizationID(
@@ -2075,14 +2137,14 @@ func (s *DocumentService) ListByOrganizationID(
 	return page.NewPage(documents, cursor), nil
 }
 
-func (s *DocumentService) CountForControlID(
+func (s *Service) CountForControlID(
 	ctx context.Context, scope coredata.Scoper,
 	controlID gid.GID,
 	filter *coredata.DocumentFilter,
 ) (int, error) {
 	var count int
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) (err error) {
 			documents := &coredata.Documents{}
@@ -2102,7 +2164,7 @@ func (s *DocumentService) CountForControlID(
 	return count, nil
 }
 
-func (s *DocumentService) ListForControlID(
+func (s *Service) ListForControlID(
 	ctx context.Context, scope coredata.Scoper,
 	controlID gid.GID,
 	cursor *page.Cursor[coredata.DocumentOrderField],
@@ -2110,7 +2172,7 @@ func (s *DocumentService) ListForControlID(
 ) (*page.Page[*coredata.Document, coredata.DocumentOrderField], error) {
 	var documents coredata.Documents
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) error {
 			return documents.LoadByControlID(ctx, conn, scope, controlID, cursor, filter)
@@ -2123,14 +2185,14 @@ func (s *DocumentService) ListForControlID(
 	return page.NewPage(documents, cursor), nil
 }
 
-func (s *DocumentService) CountForRiskID(
+func (s *Service) CountForRiskID(
 	ctx context.Context, scope coredata.Scoper,
 	riskID gid.GID,
 	filter *coredata.DocumentFilter,
 ) (int, error) {
 	var count int
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) (err error) {
 			documents := &coredata.Documents{}
@@ -2150,7 +2212,7 @@ func (s *DocumentService) CountForRiskID(
 	return count, nil
 }
 
-func (s *DocumentService) ListForRiskID(
+func (s *Service) ListForRiskID(
 	ctx context.Context, scope coredata.Scoper,
 	riskID gid.GID,
 	cursor *page.Cursor[coredata.DocumentOrderField],
@@ -2158,7 +2220,7 @@ func (s *DocumentService) ListForRiskID(
 ) (*page.Page[*coredata.Document, coredata.DocumentOrderField], error) {
 	var documents coredata.Documents
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) error {
 			return documents.LoadByRiskID(ctx, conn, scope, riskID, cursor, filter)
@@ -2171,14 +2233,14 @@ func (s *DocumentService) ListForRiskID(
 	return page.NewPage(documents, cursor), nil
 }
 
-func (s *DocumentService) CountForInternalControlID(
+func (s *Service) CountForInternalControlID(
 	ctx context.Context, scope coredata.Scoper,
 	internalControlID gid.GID,
 	filter *coredata.DocumentFilter,
 ) (int, error) {
 	var count int
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) (err error) {
 			documents := &coredata.Documents{}
@@ -2198,7 +2260,7 @@ func (s *DocumentService) CountForInternalControlID(
 	return count, nil
 }
 
-func (s *DocumentService) ListForInternalControlID(
+func (s *Service) ListForInternalControlID(
 	ctx context.Context, scope coredata.Scoper,
 	internalControlID gid.GID,
 	cursor *page.Cursor[coredata.DocumentOrderField],
@@ -2206,7 +2268,7 @@ func (s *DocumentService) ListForInternalControlID(
 ) (*page.Page[*coredata.Document, coredata.DocumentOrderField], error) {
 	var documents coredata.Documents
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) error {
 			if err := documents.LoadByInternalControlID(ctx, conn, scope, internalControlID, cursor, filter); err != nil {
@@ -2223,7 +2285,7 @@ func (s *DocumentService) ListForInternalControlID(
 	return page.NewPage(documents, cursor), nil
 }
 
-func (s *DocumentService) Update(
+func (s *Service) Update(
 	ctx context.Context, scope coredata.Scoper,
 	req UpdateDocumentRequest,
 ) (*coredata.Document, error) {
@@ -2234,7 +2296,7 @@ func (s *DocumentService) Update(
 	document := &coredata.Document{}
 	now := time.Now()
 
-	err := s.svc.pg.WithTx(
+	err := s.pg.WithTx(
 		ctx,
 		func(ctx context.Context, tx pg.Tx) error {
 			if err := document.LoadByID(ctx, tx, scope, req.DocumentID); err != nil {
@@ -2356,7 +2418,7 @@ func (s *DocumentService) Update(
 				}
 			}
 
-			if err := s.emitDocumentEvent(ctx, scope, tx, req.DocumentID, coredata.WebhookEventTypeDocumentUpdated, nil, nil, nil, webhooktypes.NewDocument(&previousDocument)); err != nil {
+			if err := s.EmitDocumentEvent(ctx, scope, tx, req.DocumentID, coredata.WebhookEventTypeDocumentUpdated, nil, nil, nil, webhooktypes.NewDocument(&previousDocument)); err != nil {
 				return fmt.Errorf("cannot emit document updated webhook: %w", err)
 			}
 
@@ -2370,7 +2432,7 @@ func (s *DocumentService) Update(
 	return document, nil
 }
 
-func (s *DocumentService) teardownDocumentWorkflowsInTx(
+func (s *Service) teardownDocumentWorkflowsInTx(
 	ctx context.Context, scope coredata.Scoper,
 	tx pg.Tx,
 	documentID gid.GID,
@@ -2380,7 +2442,7 @@ func (s *DocumentService) teardownDocumentWorkflowsInTx(
 		return fmt.Errorf("cannot load document %q: %w", documentID, err)
 	}
 
-	if err := s.svc.DocumentApprovals.voidPendingApprovalForDocumentInTx(
+	if err := s.Approvals.voidPendingApprovalForDocumentInTx(
 		ctx,
 		scope,
 		tx,
@@ -2392,7 +2454,7 @@ func (s *DocumentService) teardownDocumentWorkflowsInTx(
 	return s.cancelRequestedSignaturesForDocumentInTx(ctx, scope, tx, documentID)
 }
 
-func (s *DocumentService) ensureDraftReadyOnUnarchiveInTx(
+func (s *Service) ensureDraftReadyOnUnarchiveInTx(
 	ctx context.Context, scope coredata.Scoper,
 	tx pg.Tx,
 	documentID gid.GID,
@@ -2402,7 +2464,7 @@ func (s *DocumentService) ensureDraftReadyOnUnarchiveInTx(
 		return fmt.Errorf("cannot load document %q: %w", documentID, err)
 	}
 
-	return s.svc.DocumentApprovals.voidPendingApprovalForDocumentInTx(
+	return s.Approvals.voidPendingApprovalForDocumentInTx(
 		ctx,
 		scope,
 		tx,
@@ -2410,14 +2472,14 @@ func (s *DocumentService) ensureDraftReadyOnUnarchiveInTx(
 	)
 }
 
-func (s *DocumentService) Archive(
+func (s *Service) Archive(
 	ctx context.Context, scope coredata.Scoper,
 	documentID gid.GID,
 ) (*coredata.Document, error) {
 	document := &coredata.Document{}
 	now := time.Now()
 
-	err := s.svc.pg.WithTx(
+	err := s.pg.WithTx(
 		ctx,
 		func(ctx context.Context, tx pg.Tx) error {
 			if err := document.LoadByID(ctx, tx, scope, documentID); err != nil {
@@ -2459,7 +2521,7 @@ func (s *DocumentService) Archive(
 				return fmt.Errorf("cannot sync search: %w", err)
 			}
 
-			if err := s.emitDocumentEvent(ctx, scope, tx, documentID, coredata.WebhookEventTypeDocumentArchived, nil, nil, nil, nil); err != nil {
+			if err := s.EmitDocumentEvent(ctx, scope, tx, documentID, coredata.WebhookEventTypeDocumentArchived, nil, nil, nil, nil); err != nil {
 				return fmt.Errorf("cannot emit document archived webhook: %w", err)
 			}
 
@@ -2473,14 +2535,14 @@ func (s *DocumentService) Archive(
 	return document, nil
 }
 
-func (s *DocumentService) Unarchive(
+func (s *Service) Unarchive(
 	ctx context.Context, scope coredata.Scoper,
 	documentID gid.GID,
 ) (*coredata.Document, error) {
 	document := &coredata.Document{}
 	now := time.Now()
 
-	err := s.svc.pg.WithTx(
+	err := s.pg.WithTx(
 		ctx,
 		func(ctx context.Context, tx pg.Tx) error {
 			if err := document.LoadByID(ctx, tx, scope, documentID); err != nil {
@@ -2514,7 +2576,7 @@ func (s *DocumentService) Unarchive(
 				return fmt.Errorf("cannot sync search: %w", err)
 			}
 
-			if err := s.emitDocumentEvent(ctx, scope, tx, documentID, coredata.WebhookEventTypeDocumentUnarchived, nil, nil, nil, nil); err != nil {
+			if err := s.EmitDocumentEvent(ctx, scope, tx, documentID, coredata.WebhookEventTypeDocumentUnarchived, nil, nil, nil, nil); err != nil {
 				return fmt.Errorf("cannot emit document unarchived webhook: %w", err)
 			}
 
@@ -2528,13 +2590,13 @@ func (s *DocumentService) Unarchive(
 	return document, nil
 }
 
-func (s *DocumentService) CancelSignatureRequest(
+func (s *Service) CancelSignatureRequest(
 	ctx context.Context, scope coredata.Scoper,
 	documentVersionSignatureID gid.GID,
 ) error {
 	documentVersionSignature := &coredata.DocumentVersionSignature{}
 
-	return s.svc.pg.WithTx(
+	return s.pg.WithTx(
 		ctx,
 		func(ctx context.Context, tx pg.Tx) error {
 			if err := documentVersionSignature.LoadByID(ctx, tx, scope, documentVersionSignatureID); err != nil {
@@ -2578,7 +2640,7 @@ func (s *DocumentService) CancelSignatureRequest(
 				return fmt.Errorf("cannot resolve signature notification: %w", err)
 			}
 
-			if err := s.emitDocumentEvent(
+			if err := s.EmitDocumentEvent(
 				ctx,
 				scope,
 				tx,
@@ -2619,7 +2681,7 @@ func (o ExportPDFOptions) validate() error {
 	return nil
 }
 
-func (s *DocumentService) ExportPDF(
+func (s *Service) ExportPDF(
 	ctx context.Context, scope coredata.Scoper,
 	documentVersionID gid.GID,
 	options ExportPDFOptions,
@@ -2632,12 +2694,12 @@ func (s *DocumentService) ExportPDF(
 
 	var prepared *preparedDocumentExport
 
-	err := s.svc.pg.WithTx(
+	err := s.pg.WithTx(
 		ctx,
 		func(ctx context.Context, conn pg.Tx) error {
 			var err error
 
-			prepared, err = prepareDocumentExport(ctx, conn, scope, documentVersionID, options, s.svc.logger)
+			prepared, err = prepareDocumentExport(ctx, conn, scope, documentVersionID, options, s.logger)
 			if err != nil {
 				return fmt.Errorf("cannot export document PDF: %w", err)
 			}
@@ -2649,7 +2711,7 @@ func (s *DocumentService) ExportPDF(
 		return nil, fmt.Errorf("cannot prepare document PDF: %w", err)
 	}
 
-	data, err = renderPreparedDocumentExport(ctx, s.svc, s.html2pdfConverter, prepared)
+	data, err = renderPreparedDocumentExport(ctx, s, s.html2pdfConverter, prepared)
 	if err != nil {
 		return nil, fmt.Errorf("cannot export document PDF: %w", err)
 	}
@@ -2661,7 +2723,7 @@ func (s *DocumentService) ExportPDF(
 // version. A draft that was never published or sent for approval has no
 // version to export. The live document carries no signatures, so
 // WithSignatures is ignored.
-func (s *DocumentService) ExportLivePDF(
+func (s *Service) ExportLivePDF(
 	ctx context.Context,
 	scope coredata.Scoper,
 	documentID gid.GID,
@@ -2675,7 +2737,7 @@ func (s *DocumentService) ExportLivePDF(
 
 	var prepared *preparedDocumentExport
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) error {
 			document := &coredata.Document{}
@@ -2697,7 +2759,7 @@ func (s *DocumentService) ExportLivePDF(
 		return nil, fmt.Errorf("cannot prepare live document PDF: %w", err)
 	}
 
-	data, err := renderPreparedDocumentExport(ctx, s.svc, s.html2pdfConverter, prepared)
+	data, err := renderPreparedDocumentExport(ctx, s, s.html2pdfConverter, prepared)
 	if err != nil {
 		return nil, fmt.Errorf("cannot export live document PDF: %w", err)
 	}
@@ -2705,10 +2767,10 @@ func (s *DocumentService) ExportLivePDF(
 	return data, nil
 }
 
-func (s *DocumentService) BuildAndUploadExport(ctx context.Context, scope coredata.Scoper, exportJobID gid.GID) (*coredata.ExportJob, error) {
+func (s *Service) BuildAndUploadExport(ctx context.Context, scope coredata.Scoper, exportJobID gid.GID) (*coredata.ExportJob, error) {
 	exportJob := &coredata.ExportJob{}
 
-	err := s.svc.pg.WithTx(
+	err := s.pg.WithTx(
 		ctx,
 		func(ctx context.Context, tx pg.Tx) error {
 			if err := exportJob.LoadByID(ctx, tx, scope, exportJobID); err != nil {
@@ -2773,10 +2835,10 @@ func (s *DocumentService) BuildAndUploadExport(ctx context.Context, scope coreda
 				return fmt.Errorf("cannot stat temp file: %w", err)
 			}
 
-			_, err = s.svc.s3.PutObject(
+			_, err = s.s3.PutObject(
 				ctx,
 				&s3.PutObjectInput{
-					Bucket:        new(s.svc.bucket),
+					Bucket:        new(s.bucket),
 					Key:           new(uuid.String()),
 					Body:          tempFile,
 					ContentLength: new(fileInfo.Size()),
@@ -2798,7 +2860,7 @@ func (s *DocumentService) BuildAndUploadExport(ctx context.Context, scope coreda
 			file := coredata.File{
 				ID:             gid.New(exportJob.ID.TenantID(), coredata.FileEntityType),
 				OrganizationID: organizationID,
-				BucketName:     s.svc.bucket,
+				BucketName:     s.bucket,
 				MimeType:       "application/zip",
 				FileName:       fmt.Sprintf("Documents Export %s.zip", now.Format("2006-01-02")),
 				FileKey:        uuid.String(),
@@ -2884,7 +2946,7 @@ func prepareDocumentExport(
 // prepareLiveDocumentExport builds an unsaved version from the live
 // document. It carries the number the next major version would take, and no
 // publication date or approvers.
-func (s *DocumentService) prepareLiveDocumentExport(
+func (s *Service) prepareLiveDocumentExport(
 	ctx context.Context,
 	conn pg.Querier,
 	scope coredata.Scoper,
@@ -2928,7 +2990,7 @@ func (s *DocumentService) prepareLiveDocumentExport(
 			version:            version,
 			content:            content,
 			horizontalLogoFile: horizontalLogoFile,
-			imageFiles:         docgen.ContentImageFiles(ctx, conn, scope, content, s.svc.logger),
+			imageFiles:         docgen.ContentImageFiles(ctx, conn, scope, content, s.logger),
 		},
 		options: options,
 	}, nil
@@ -2936,7 +2998,7 @@ func (s *DocumentService) prepareLiveDocumentExport(
 
 // prepareCurrentDocumentExport exports the version pending approval, else
 // the latest published version, else the live draft.
-func (s *DocumentService) prepareCurrentDocumentExport(
+func (s *Service) prepareCurrentDocumentExport(
 	ctx context.Context,
 	conn pg.Querier,
 	scope coredata.Scoper,
@@ -2947,7 +3009,7 @@ func (s *DocumentService) prepareCurrentDocumentExport(
 
 	err := pending.LoadPendingApprovalByDocumentID(ctx, conn, scope, document.ID)
 	if err == nil {
-		return prepareDocumentExport(ctx, conn, scope, pending.ID, options, s.svc.logger)
+		return prepareDocumentExport(ctx, conn, scope, pending.ID, options, s.logger)
 	}
 
 	if !errors.Is(err, coredata.ErrResourceNotFound) {
@@ -2958,7 +3020,7 @@ func (s *DocumentService) prepareCurrentDocumentExport(
 
 	err = published.LoadLatestPublishedVersion(ctx, conn, scope, document.ID)
 	if err == nil {
-		return prepareDocumentExport(ctx, conn, scope, published.ID, options, s.svc.logger)
+		return prepareDocumentExport(ctx, conn, scope, published.ID, options, s.logger)
 	}
 
 	if !errors.Is(err, coredata.ErrResourceNotFound) {
@@ -3329,7 +3391,7 @@ func renderDocumentPDF(
 	return pdfData, nil
 }
 
-func (s *DocumentService) Export(
+func (s *Service) Export(
 	ctx context.Context, scope coredata.Scoper,
 	documentIDs []gid.GID,
 	file io.Writer,
@@ -3354,7 +3416,7 @@ func (s *DocumentService) Export(
 
 	var documents []archiveDocument
 
-	err = s.svc.pg.WithTx(
+	err = s.pg.WithTx(
 		ctx,
 		func(ctx context.Context, conn pg.Tx) error {
 			for i, documentID := range documentIDs {
@@ -3382,7 +3444,7 @@ func (s *DocumentService) Export(
 	}
 
 	for _, document := range documents {
-		exportedPDF, err := renderPreparedDocumentExport(ctx, s.svc, s.html2pdfConverter, document.prepared)
+		exportedPDF, err := renderPreparedDocumentExport(ctx, s, s.html2pdfConverter, document.prepared)
 		if err != nil {
 			return fmt.Errorf("cannot export document PDF: %w", err)
 		}
@@ -3400,13 +3462,13 @@ func (s *DocumentService) Export(
 	return nil
 }
 
-func (s *DocumentService) SendExportEmail(
+func (s *Service) SendExportEmail(
 	ctx context.Context, scope coredata.Scoper,
 	fileID gid.GID,
 	recipientName string,
 	recipientEmail mail.Addr,
 ) error {
-	return s.svc.pg.WithTx(
+	return s.pg.WithTx(
 		ctx,
 		func(ctx context.Context, tx pg.Tx) error {
 			file := &coredata.File{}
@@ -3419,7 +3481,7 @@ func (s *DocumentService) SendExportEmail(
 				return fmt.Errorf("cannot generate download URL: %w", err)
 			}
 
-			emailPresenter := emails.NewPresenter(s.svc.baseURL, recipientName)
+			emailPresenter := emails.NewPresenter(s.baseURL, recipientName)
 
 			subject, textBody, htmlBody, err := emailPresenter.RenderDocumentExport(
 				ctx,
@@ -3447,16 +3509,16 @@ func (s *DocumentService) SendExportEmail(
 	)
 }
 
-func (s *DocumentService) GenerateDocumentExportDownloadURL(
+func (s *Service) GenerateDocumentExportDownloadURL(
 	ctx context.Context, scope coredata.Scoper,
 	file *coredata.File,
 ) (string, error) {
-	presignClient := s3.NewPresignClient(s.svc.s3)
+	presignClient := s3.NewPresignClient(s.s3)
 
 	presignedReq, err := presignClient.PresignGetObject(
 		ctx,
 		&s3.GetObjectInput{
-			Bucket:                     new(s.svc.bucket),
+			Bucket:                     new(s.bucket),
 			Key:                        new(file.FileKey),
 			ResponseCacheControl:       new("max-age=3600, public"),
 			ResponseContentType:        new(file.MimeType),
@@ -3501,7 +3563,7 @@ func sanitizeFilename(title string) string {
 	return sanitized
 }
 
-func (s *DocumentService) ensureNoPendingApproval(
+func (s *Service) EnsureNoPendingApproval(
 	ctx context.Context,
 	scope coredata.Scoper,
 	tx pg.Tx,
@@ -3523,7 +3585,7 @@ func (s *DocumentService) ensureNoPendingApproval(
 
 // snapshotNumber returns the number the next version takes. Before anything
 // is published, a starting version chosen at creation wins over the bump.
-func (s *DocumentService) snapshotNumber(
+func (s *Service) snapshotNumber(
 	ctx context.Context,
 	scope coredata.Scoper,
 	conn pg.Querier,
@@ -3556,7 +3618,7 @@ func (s *DocumentService) snapshotNumber(
 	return *document.CurrentPublishedMajor + 1, 0, nil
 }
 
-func (s *DocumentService) liveDocumentChanged(
+func (s *Service) liveDocumentChanged(
 	ctx context.Context,
 	scope coredata.Scoper,
 	tx pg.Tx,
@@ -3577,7 +3639,7 @@ func (s *DocumentService) liveDocumentChanged(
 	return changed, nil
 }
 
-func (s *DocumentService) insertSnapshot(
+func (s *Service) InsertSnapshot(
 	ctx context.Context,
 	scope coredata.Scoper,
 	tx pg.Tx,
@@ -3674,7 +3736,7 @@ func (s *DocumentService) insertSnapshot(
 	return version, nil
 }
 
-func (s *DocumentService) finalizePublish(
+func (s *Service) finalizePublish(
 	ctx context.Context, scope coredata.Scoper,
 	tx pg.Tx,
 	document *coredata.Document,
@@ -3718,7 +3780,7 @@ func (s *DocumentService) finalizePublish(
 // (currentMajor+1.0) and emits the version-published webhook. ignoreExisting is
 // set by bulk publish to treat an already-published version as an idempotent
 // no-op.
-func (s *DocumentService) publishMajor(
+func (s *Service) publishMajor(
 	ctx context.Context,
 	scope coredata.Scoper,
 	tx pg.Tx,
@@ -3735,7 +3797,7 @@ func (s *DocumentService) publishMajor(
 		return nil, nil, &collaboration.ErrDocumentArchived{}
 	}
 
-	if err := s.ensureNoPendingApproval(ctx, scope, tx, documentID); err != nil {
+	if err := s.EnsureNoPendingApproval(ctx, scope, tx, documentID); err != nil {
 		return nil, nil, err
 	}
 
@@ -3757,7 +3819,7 @@ func (s *DocumentService) publishMajor(
 		}
 	}
 
-	version, err := s.insertSnapshot(
+	version, err := s.InsertSnapshot(
 		ctx,
 		scope,
 		tx,
@@ -3770,11 +3832,11 @@ func (s *DocumentService) publishMajor(
 		return nil, nil, err
 	}
 
-	if err := s.cancelPreviousMajorSignatureRequestsInTx(ctx, scope, tx, documentID, version.Major); err != nil {
+	if err := s.CancelPreviousMajorSignatureRequestsInTx(ctx, scope, tx, documentID, version.Major); err != nil {
 		return nil, nil, err
 	}
 
-	if err := s.emitDocumentEvent(
+	if err := s.EmitDocumentEvent(
 		ctx,
 		scope,
 		tx,
@@ -3791,7 +3853,7 @@ func (s *DocumentService) publishMajor(
 	return document, version, nil
 }
 
-func (s *DocumentService) cancelRequestedSignaturesForDocumentInTx(
+func (s *Service) cancelRequestedSignaturesForDocumentInTx(
 	ctx context.Context, scope coredata.Scoper,
 	tx pg.Tx,
 	documentID gid.GID,
@@ -3830,7 +3892,7 @@ func (s *DocumentService) cancelRequestedSignaturesForDocumentInTx(
 			return fmt.Errorf("cannot delete document version signature: %w", err)
 		}
 
-		if err := s.emitDocumentEvent(
+		if err := s.EmitDocumentEvent(
 			ctx,
 			scope,
 			tx,
@@ -3868,7 +3930,7 @@ func (s *DocumentService) cancelRequestedSignaturesForDocumentInTx(
 	return nil
 }
 
-func (s *DocumentService) cancelPreviousMajorSignatureRequestsInTx(
+func (s *Service) CancelPreviousMajorSignatureRequestsInTx(
 	ctx context.Context, scope coredata.Scoper,
 	tx pg.Tx,
 	documentID gid.GID,
@@ -3909,7 +3971,7 @@ func (s *DocumentService) cancelPreviousMajorSignatureRequestsInTx(
 // publishMinor publishes the document's draft as a minor version and emits the
 // version-published webhook. ignoreExisting is set by bulk publish to treat an
 // already-published version as an idempotent no-op.
-func (s *DocumentService) publishMinor(
+func (s *Service) publishMinor(
 	ctx context.Context,
 	scope coredata.Scoper,
 	tx pg.Tx,
@@ -3926,7 +3988,7 @@ func (s *DocumentService) publishMinor(
 		return nil, nil, &collaboration.ErrDocumentArchived{}
 	}
 
-	if err := s.ensureNoPendingApproval(ctx, scope, tx, documentID); err != nil {
+	if err := s.EnsureNoPendingApproval(ctx, scope, tx, documentID); err != nil {
 		return nil, nil, err
 	}
 
@@ -3948,7 +4010,7 @@ func (s *DocumentService) publishMinor(
 		}
 	}
 
-	version, err := s.insertSnapshot(
+	version, err := s.InsertSnapshot(
 		ctx,
 		scope,
 		tx,
@@ -3965,7 +4027,7 @@ func (s *DocumentService) publishMinor(
 		return nil, nil, err
 	}
 
-	if err := s.emitDocumentEvent(
+	if err := s.EmitDocumentEvent(
 		ctx,
 		scope,
 		tx,
@@ -3982,7 +4044,7 @@ func (s *DocumentService) publishMinor(
 	return document, version, nil
 }
 
-func (s *DocumentService) moveRequestedSignaturesToVersionInTx(
+func (s *Service) moveRequestedSignaturesToVersionInTx(
 	ctx context.Context, scope coredata.Scoper,
 	tx pg.Tx,
 	documentVersionID gid.GID,
@@ -3995,18 +4057,18 @@ func (s *DocumentService) moveRequestedSignaturesToVersionInTx(
 	return nil
 }
 
-func (s *DocumentService) generateAndUploadPublicationPDF(
+func (s *Service) generateAndUploadPublicationPDF(
 	ctx context.Context, scope coredata.Scoper,
 	documentVersion *coredata.DocumentVersion,
 ) error {
 	var prepared *preparedDocumentExport
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) error {
 			var err error
 
-			prepared, err = prepareDocumentExport(ctx, conn, scope, documentVersion.ID, ExportPDFOptions{}, s.svc.logger)
+			prepared, err = prepareDocumentExport(ctx, conn, scope, documentVersion.ID, ExportPDFOptions{}, s.logger)
 
 			return err
 		},
@@ -4015,7 +4077,7 @@ func (s *DocumentService) generateAndUploadPublicationPDF(
 		return fmt.Errorf("cannot generate publication PDF: %w", err)
 	}
 
-	pdfData, err := renderPreparedDocumentExport(ctx, s.svc, s.html2pdfConverter, prepared)
+	pdfData, err := renderPreparedDocumentExport(ctx, s, s.html2pdfConverter, prepared)
 	if err != nil {
 		return fmt.Errorf("cannot generate publication PDF: %w", err)
 	}
@@ -4025,7 +4087,7 @@ func (s *DocumentService) generateAndUploadPublicationPDF(
 	fileRecord := &coredata.File{
 		ID:             gid.New(scope.GetTenantID(), coredata.FileEntityType),
 		OrganizationID: documentVersion.OrganizationID,
-		BucketName:     s.svc.bucket,
+		BucketName:     s.bucket,
 		MimeType:       "application/pdf",
 		FileName:       fmt.Sprintf("%s v%d.%d.pdf", documentVersion.Title, documentVersion.Major, documentVersion.Minor),
 		FileKey:        uuid.MustNewV4().String(),
@@ -4034,7 +4096,7 @@ func (s *DocumentService) generateAndUploadPublicationPDF(
 		UpdatedAt:      now,
 	}
 
-	fileSize, err := s.svc.fileManager.PutFile(
+	fileSize, err := s.fileManager.PutFile(
 		ctx,
 		fileRecord,
 		bytes.NewReader(pdfData),
@@ -4050,7 +4112,7 @@ func (s *DocumentService) generateAndUploadPublicationPDF(
 
 	fileRecord.FileSize = fileSize
 
-	err = s.svc.pg.WithTx(
+	err = s.pg.WithTx(
 		ctx,
 		func(ctx context.Context, tx pg.Tx) error {
 			if err := fileRecord.Insert(ctx, tx, scope); err != nil {
@@ -4074,7 +4136,7 @@ func (s *DocumentService) generateAndUploadPublicationPDF(
 	return nil
 }
 
-func (s *DocumentService) CollaborationHeads(
+func (s *Service) CollaborationHeads(
 	ctx context.Context,
 	scope coredata.Scoper,
 	documentID gid.GID,
@@ -4082,14 +4144,14 @@ func (s *DocumentService) CollaborationHeads(
 	return s.collaboration.Heads(ctx, scope, documentID)
 }
 
-func (s *DocumentService) LoadDocument(
+func (s *Service) LoadDocument(
 	ctx context.Context,
 	scope coredata.Scoper,
 	documentID gid.GID,
 ) (*coredata.Document, error) {
 	document := &coredata.Document{}
 
-	err := s.svc.pg.WithConn(
+	err := s.pg.WithConn(
 		ctx,
 		func(ctx context.Context, conn pg.Querier) error {
 			return document.LoadByID(ctx, conn, scope, documentID)

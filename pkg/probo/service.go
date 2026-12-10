@@ -34,6 +34,7 @@ import (
 	"go.probo.inc/probo/pkg/connectorprotocol"
 	"go.probo.inc/probo/pkg/coredata"
 	"go.probo.inc/probo/pkg/crypto/cipher"
+	"go.probo.inc/probo/pkg/document"
 	"go.probo.inc/probo/pkg/esign"
 	"go.probo.inc/probo/pkg/filemanager"
 	"go.probo.inc/probo/pkg/filevalidation"
@@ -93,8 +94,7 @@ type (
 		Evidences                       *EvidenceService
 		Organizations                   *OrganizationService
 		ThirdParties                    *ThirdPartyService
-		Documents                       *DocumentService
-		DocumentApprovals               *DocumentApprovalService
+		documents                       *document.Service
 		Controls                        *ControlService
 		Risks                           *RiskService
 		ThirdPartyComplianceReports     *ThirdPartyComplianceReportService
@@ -139,6 +139,7 @@ func NewService(
 	collaborationService *collaboration.Service,
 	connectorsService *connector.Service,
 	connectorRegistry *connectorprotocol.Registry,
+	documentService *document.Service,
 ) (*Service, error) {
 	if bucket == "" {
 		return nil, fmt.Errorf("bucket is required")
@@ -182,15 +183,7 @@ func NewService(
 		),
 	}
 	svc.ThirdParties = &ThirdPartyService{svc: svc}
-	svc.Documents = &DocumentService{
-		svc:               svc,
-		collaboration:     collaborationService,
-		html2pdfConverter: html2pdfConverter,
-	}
-	svc.DocumentApprovals = &DocumentApprovalService{
-		svc:               svc,
-		html2pdfConverter: html2pdfConverter,
-	}
+	svc.documents = documentService
 	svc.Organizations = &OrganizationService{
 		svc: svc,
 		fileValidator: filevalidation.NewValidator(
@@ -246,7 +239,7 @@ func (s *Service) processExportJob(ctx context.Context, exportJob *coredata.Expo
 	case coredata.ExportJobTypeFramework:
 		exportService = s.Frameworks
 	case coredata.ExportJobTypeDocument:
-		exportService = s.Documents
+		exportService = s.documents
 	case coredata.ExportJobTypeAuditLog, coredata.ExportJobTypeSCIMEvent:
 		exportService = s.LogExports
 	default:
