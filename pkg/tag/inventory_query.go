@@ -43,6 +43,8 @@ type InventoryAssetQuery struct {
 // A query with no tag: clause stays a name match, including other qualifiers.
 // A tag: clause uses the same language as search: every tag:name must match,
 // quoted names are kept, and type: other than asset matches nothing.
+// An unquoted name keeps colons, so tag:aws/region:us-east-1 is one tag.
+// Global search is unchanged.
 // An illegal quote before tag: matches nothing. A quote with no tag: stays
 // a name match.
 func ParseInventoryAssetQuery(raw string) InventoryAssetQuery {
@@ -55,7 +57,7 @@ func ParseInventoryAssetQuery(raw string) InventoryAssetQuery {
 		return InventoryAssetQuery{Text: &trimmed}
 	}
 
-	parsed, err := ParseQuery(trimmed)
+	parsed, err := ParseQuery(quoteColonTagNames(trimmed))
 	if err != nil || !safeInventoryQuery(parsed) {
 		return InventoryAssetQuery{Exclude: true}
 	}
@@ -70,6 +72,107 @@ func ParseInventoryAssetQuery(raw string) InventoryAssetQuery {
 	}
 
 	return query
+}
+
+// quoteColonTagNames quotes an unquoted tag name that contains a colon.
+// The shared lexer ends an ident at the colon, so tag:aws/region:us-east-1
+// would be rejected. Global search still uses that lexer unchanged.
+func quoteColonTagNames(raw string) string {
+	lexer := searchquery.NewLexer(raw)
+	tokens := make([]searchquery.Token, 0)
+
+	for {
+		tok := lexer.Next()
+		if tok.Kind == searchquery.Illegal {
+			return raw
+		}
+
+		if tok.Kind == searchquery.EOF {
+			break
+		}
+
+		tokens = append(tokens, tok)
+	}
+
+	var rewritten strings.Builder
+
+	last := 0
+
+	changed := false
+
+	for i := 0; i < len(tokens); i++ {
+		name, endToken, ok := colonTagName(tokens, i)
+		if !ok {
+			continue
+		}
+
+		start := tokens[i+2].Pos
+		end := tokens[endToken].Pos + len(tokens[endToken].Literal)
+
+		rewritten.WriteString(raw[last:start])
+		rewritten.WriteString(quoteSearchString(name))
+
+		last = end
+		changed = true
+		i = endToken
+	}
+
+	if !changed {
+		return raw
+	}
+
+	rewritten.WriteString(raw[last:])
+
+	return rewritten.String()
+}
+
+func colonTagName(tokens []searchquery.Token, keyword int) (string, int, bool) {
+	if keyword+2 >= len(tokens) {
+		return "", 0, false
+	}
+
+	if tokens[keyword].Kind != searchquery.Ident || tokens[keyword].Literal != "tag" {
+		return "", 0, false
+	}
+
+	if tokens[keyword+1].Kind != searchquery.Colon || tokens[keyword+2].Kind != searchquery.Ident {
+		return "", 0, false
+	}
+
+	parts := []string{tokens[keyword+2].Literal}
+	end := keyword + 2
+
+	for end+2 < len(tokens) &&
+		tokens[end+1].Kind == searchquery.Colon &&
+		tokens[end+2].Kind == searchquery.Ident {
+		parts = append(parts, tokens[end+2].Literal)
+		end += 2
+	}
+
+	if end == keyword+2 {
+		return "", 0, false
+	}
+
+	return strings.Join(parts, ":"), end, true
+}
+
+func quoteSearchString(value string) string {
+	var quoted strings.Builder
+
+	quoted.WriteByte('"')
+
+	for i := 0; i < len(value); i++ {
+		switch value[i] {
+		case '\\', '"':
+			quoted.WriteByte('\\')
+		}
+
+		quoted.WriteByte(value[i])
+	}
+
+	quoted.WriteByte('"')
+
+	return quoted.String()
 }
 
 func hasTagQualifier(raw string) bool {

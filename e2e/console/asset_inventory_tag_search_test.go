@@ -71,6 +71,9 @@ func TestAsset_InventoryTagSearch(t *testing.T) {
 	aws := loadFilteredInventoryLists(t, owner, `tag:"aws/Environment:prod"`)
 	assert.ElementsMatch(t, []string{bucketID}, idsOf(aws.Node.InventoryAssets.Edges))
 
+	awsUnquoted := loadFilteredInventoryLists(t, owner, "tag:aws/Environment:prod")
+	assert.ElementsMatch(t, []string{bucketID}, idsOf(awsUnquoted.Node.InventoryAssets.Edges))
+
 	assetsOnly := loadFilteredInventoryLists(t, owner, "tag:InventoryProduction type:asset")
 	assert.ElementsMatch(t, []string{laptopID, serverID}, idsOf(assetsOnly.Node.InventoryAssets.Edges))
 

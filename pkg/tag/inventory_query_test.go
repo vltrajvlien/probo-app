@@ -102,6 +102,32 @@ func TestParseInventoryAssetQuery(t *testing.T) {
 	)
 
 	t.Run(
+		"unquoted tag name keeps colons",
+		func(t *testing.T) {
+			t.Parallel()
+
+			parsed := tag.ParseInventoryAssetQuery("tag:aws/region:us-east-1")
+
+			assert.Equal(t, []string{"aws/region:us-east-1"}, parsed.TagNames)
+			assert.Nil(t, parsed.Text)
+			assert.False(t, parsed.Exclude)
+
+			both := tag.ParseInventoryAssetQuery(
+				"Office tag:aws/region:us-east-1 tag:aws/account:222222222222 type:asset",
+			)
+
+			require.NotNil(t, both.Text)
+			assert.Equal(t, "Office", *both.Text)
+			assert.Equal(
+				t,
+				[]string{"aws/region:us-east-1", "aws/account:222222222222"},
+				both.TagNames,
+			)
+			assert.False(t, both.Exclude)
+		},
+	)
+
+	t.Run(
 		"type asset keeps the rows",
 		func(t *testing.T) {
 			t.Parallel()
@@ -166,9 +192,11 @@ func TestParseInventoryAssetQuery(t *testing.T) {
 
 			for _, raw := range []string{
 				"tag:",
+				"tag:aws/region:",
 				`tag:"open`,
 				"tag:Production status:open",
 				"tag:env=Production",
+				"tag:aws/region:us-east-1=extra",
 			} {
 				parsed := tag.ParseInventoryAssetQuery(raw)
 
