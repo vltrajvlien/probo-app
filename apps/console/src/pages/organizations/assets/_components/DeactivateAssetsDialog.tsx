@@ -18,7 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-import { TrashIcon } from "@phosphor-icons/react";
+import { ArchiveIcon } from "@phosphor-icons/react";
 import { ConfirmDialog } from "@probo/ui/src/v2/Dialog/ConfirmDialog";
 import useToast from "@probo/ui/src/v2/Toaster/useToast";
 import { useState } from "react";
@@ -64,7 +64,7 @@ export function DeactivateAssetsDialog(props: DeactivateAssetsDialogProps) {
         : t("list.deactivateManyConfirmation", { count: assets.length })}
       cancelLabel={t("list.actions.cancel")}
       confirmLabel={t("list.actions.deactivate")}
-      confirmIcon={<TrashIcon />}
+      confirmIcon={<ArchiveIcon />}
       loading={pending}
       onOpenChange={onOpenChange}
       onConfirm={() => {

@@ -33,6 +33,12 @@ export const inventoryAssetsPage = tv({
     views: "flex flex-wrap items-center gap-2",
     tools: "flex flex-wrap items-center justify-between gap-2",
     selectionBar: "flex flex-wrap items-center gap-2",
+    // The count and the select-all label reserve their widest text, so
+    // checking a row does not change the line's height or push the buttons.
+    selectionCount: "inline-grid h-8 shrink-0 items-center whitespace-nowrap tabular-nums",
+    selectionSwitch: "inline-grid",
+    selectionSizer: "invisible col-start-1 row-start-1 whitespace-nowrap",
+    selectionValue: "col-start-1 row-start-1 whitespace-nowrap",
     tableFilters: "flex flex-wrap items-center justify-end gap-2",
     filter: "w-40 shrink-0",
     kindFilter: "w-56 shrink-0",

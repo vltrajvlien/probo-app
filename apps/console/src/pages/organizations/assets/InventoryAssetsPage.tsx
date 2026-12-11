@@ -18,7 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-import { ArchiveIcon, DotsThreeVerticalIcon, FileTextIcon, ListChecksIcon, PackageIcon, PlusIcon, UploadSimpleIcon, UserCircleDashedIcon } from "@phosphor-icons/react";
+import { ArchiveIcon, DotsThreeVerticalIcon, FileTextIcon, ListChecksIcon, PackageIcon, PlusIcon, SpinnerGapIcon, UploadSimpleIcon, UserCircleDashedIcon } from "@phosphor-icons/react";
 import { useList, usePageTitle } from "@probo/hooks";
 import { Button } from "@probo/ui/src/v2/Button/Button";
 import { ButtonLink } from "@probo/ui/src/v2/Button/ButtonLink";
@@ -285,6 +285,10 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
     views,
     tools,
     selectionBar,
+    selectionCount,
+    selectionSwitch,
+    selectionSizer,
+    selectionValue,
     tableFilters,
     kindFilter,
   } = inventoryAssetsPage();
@@ -563,22 +567,44 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
         </div>
         {canSelect && (
           <div className={selectionBar()}>
-            <Text size={2} color="faint">
-              {t("list.selection.count", {
-                selected: selectedIds.length,
-                total: totalCount,
-              })}
+            <Text size={2} color="faint" className={selectionCount()}>
+              <span className={selectionSizer()} aria-hidden>
+                {t("list.selection.count", { selected: totalCount, total: totalCount })}
+              </span>
+              <span className={selectionValue()}>
+                {t("list.selection.count", {
+                  selected: selectedIds.length,
+                  total: totalCount,
+                })}
+              </span>
             </Text>
             <Button
+              className="relative"
               variant="soft"
               color="neutral"
-              loading={selectingFiltered}
-              disabled={totalCount === 0}
+              disabled={totalCount === 0 || selectingFiltered}
+              aria-busy={selectingFiltered || undefined}
               onClick={allSelected ? unselectAll : selectFiltered}
             >
-              {allSelected
-                ? t("list.actions.unselectAll")
-                : t("list.actions.selectAllCount", { count: totalCount })}
+              <span className={selectionSwitch({ className: selectingFiltered ? "invisible" : undefined })}>
+                <span className={selectionSizer()} aria-hidden>
+                  {t("list.actions.selectAllCount", { count: totalCount })}
+                </span>
+                <span className={selectionSizer()} aria-hidden>
+                  {t("list.actions.unselectAll")}
+                </span>
+                <span className={selectionValue()}>
+                  {allSelected
+                    ? t("list.actions.unselectAll")
+                    : t("list.actions.selectAllCount", { count: totalCount })}
+                </span>
+              </span>
+              {selectingFiltered && (
+                <SpinnerGapIcon
+                  className="pointer-events-none absolute top-1/2 left-1/2 size-4 -translate-x-1/2 -translate-y-1/2 animate-spin"
+                  aria-hidden
+                />
+              )}
             </Button>
             {canUpdate && (
               <Button
