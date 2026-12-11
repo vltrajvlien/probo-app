@@ -18,7 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-import { ArchiveIcon, DotsThreeVerticalIcon, FileTextIcon, ListChecksIcon, PackageIcon, PencilSimpleIcon, PlusIcon, TrashIcon, UploadSimpleIcon, UserCircleIcon } from "@phosphor-icons/react";
+import { ArchiveIcon, DotsThreeVerticalIcon, FileTextIcon, ListChecksIcon, PackageIcon, PencilSimpleIcon, PlusIcon, UploadSimpleIcon, UserCircleIcon } from "@phosphor-icons/react";
 import { useList, usePageTitle } from "@probo/hooks";
 import { Button } from "@probo/ui/src/v2/Button/Button";
 import { ButtonLink } from "@probo/ui/src/v2/Button/ButtonLink";
@@ -34,9 +34,6 @@ import { SelectItem } from "@probo/ui/src/v2/Select/SelectItem";
 import { SelectPopup } from "@probo/ui/src/v2/Select/SelectPopup";
 import { SelectTrigger } from "@probo/ui/src/v2/Select/SelectTrigger";
 import useToast from "@probo/ui/src/v2/Toaster/useToast";
-import { Tooltip } from "@probo/ui/src/v2/Tooltip/Tooltip";
-import { TooltipPopup } from "@probo/ui/src/v2/Tooltip/TooltipPopup";
-import { TooltipTrigger } from "@probo/ui/src/v2/Tooltip/TooltipTrigger";
 import { Heading } from "@probo/ui/src/v2/typography/Heading";
 import { Text } from "@probo/ui/src/v2/typography/Text";
 import { useCallback, useMemo, useRef, useState } from "react";
@@ -275,7 +272,7 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
     : undefined;
   const showActionsMenu = canCreate
     || canRefresh
-    || (view === "active" && (canDelete || (canUpdate && hasSelection)));
+    || (view === "active" && canUpdate && hasSelection);
   const editLabel = editing ? t("list.actions.editing") : t("list.actions.editFields");
   const selectLabel = selecting ? t("list.actions.doneSelecting") : t("list.actions.select");
   const kindChoices = kindOptions(organization.inventoryAssetKinds, kinds);
@@ -308,6 +305,17 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
       : t("list.actions.publishAll");
 
   const allSelected = totalCount > 0 && selectedIds.length === totalCount;
+
+  function openDeactivate() {
+    if (selectedIds.length > deactivateBatchCap) {
+      toast.add({
+        title: t("list.errors.deactivateLimit", { count: deactivateBatchCap }),
+        type: "error",
+      });
+      return;
+    }
+    setDeactivateOpen(true);
+  }
 
   function unselectAll() {
     selectionRequest.current += 1;
@@ -363,45 +371,33 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
         </div>
         <div className={actions()}>
           {canOfferSelection && (
-            <Tooltip>
-              <TooltipTrigger
-                render={(
-                  <IconButton
-                    variant={selecting ? "solid" : "soft"}
-                    color="neutral"
-                    aria-label={selectLabel}
-                    aria-pressed={selecting}
-                    onClick={() => {
-                      if (selecting) {
-                        reset([]);
-                      }
-                      setSelecting(current => !current);
-                    }}
-                  />
-                )}
-              >
-                <ListChecksIcon />
-              </TooltipTrigger>
-              <TooltipPopup>{selectLabel}</TooltipPopup>
-            </Tooltip>
+            <Button
+              variant={selecting ? "soft" : "outline"}
+              color="neutral"
+              active={selecting}
+              aria-pressed={selecting}
+              iconStart={<ListChecksIcon />}
+              onClick={() => {
+                if (selecting) {
+                  reset([]);
+                }
+                setSelecting(current => !current);
+              }}
+            >
+              {selectLabel}
+            </Button>
           )}
           {canUpdate && (
-            <Tooltip>
-              <TooltipTrigger
-                render={(
-                  <IconButton
-                    variant={editing ? "solid" : "soft"}
-                    color="neutral"
-                    aria-label={editLabel}
-                    aria-pressed={editing}
-                    onClick={() => setEditing(current => !current)}
-                  />
-                )}
-              >
-                <PencilSimpleIcon />
-              </TooltipTrigger>
-              <TooltipPopup>{editLabel}</TooltipPopup>
-            </Tooltip>
+            <Button
+              variant={editing ? "soft" : "outline"}
+              color="neutral"
+              active={editing}
+              aria-pressed={editing}
+              iconStart={<PencilSimpleIcon />}
+              onClick={() => setEditing(current => !current)}
+            >
+              {editLabel}
+            </Button>
           )}
           {organization.assetListDocument?.id != null && (
             <ButtonLink
@@ -415,7 +411,7 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
           )}
           {canPublish && (publishBlocked
             ? (
-                <Button variant="solid" iconStart={<UploadSimpleIcon />} disabled>
+                <Button variant="outline" color="neutral" iconStart={<UploadSimpleIcon />} disabled>
                   {publishLabel}
                 </Button>
               )
@@ -430,7 +426,7 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
                     );
                   }}
                 >
-                  <Button variant="solid" iconStart={<UploadSimpleIcon />}>
+                  <Button variant="outline" color="neutral" iconStart={<UploadSimpleIcon />}>
                     {publishLabel}
                   </Button>
                 </PublishAssetListDialog>
@@ -474,25 +470,6 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
                     }}
                   >
                     {t("list.actions.updateOwner")}
-                  </DropdownItem>
-                )}
-                {canDelete && view === "active" && (
-                  <DropdownItem
-                    color="error"
-                    iconStart={<TrashIcon />}
-                    disabled={!hasSelection}
-                    onClick={() => {
-                      if (selectedIds.length > deactivateBatchCap) {
-                        toast.add({
-                          title: t("list.errors.deactivateLimit", { count: deactivateBatchCap }),
-                          type: "error",
-                        });
-                        return;
-                      }
-                      setDeactivateOpen(true);
-                    }}
-                  >
-                    {t("list.actions.deactivate")}
                   </DropdownItem>
                 )}
               </DropdownPopup>
@@ -560,7 +537,7 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
             >
               {allSelected
                 ? t("list.actions.unselectAll")
-                : t("list.actions.selectAll")}
+                : t("list.actions.selectAllCount", { count: totalCount })}
             </Button>
           )}
         </div>
@@ -629,6 +606,11 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
             <Text size={2} color="faint">
               {t("list.selection.count", { selected: selectedIds.length, total: totalCount })}
             </Text>
+            {canDelete && hasSelection && (
+              <Button variant="ghost" color="red" onClick={openDeactivate}>
+                {t("list.actions.deactivate")}
+              </Button>
+            )}
           </div>
         )}
         {view === "active"
