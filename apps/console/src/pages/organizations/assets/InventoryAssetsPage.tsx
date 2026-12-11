@@ -563,6 +563,12 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
         </div>
         {canSelect && (
           <div className={selectionBar()}>
+            <Text size={2} color="faint">
+              {t("list.selection.count", {
+                selected: selectedIds.length,
+                total: totalCount,
+              })}
+            </Text>
             <Button
               variant="soft"
               color="neutral"
@@ -574,17 +580,12 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
                 ? t("list.actions.unselectAll")
                 : t("list.actions.selectAllCount", { count: totalCount })}
             </Button>
-            <Text size={2} color="faint">
-              {t("list.selection.count", {
-                selected: selectedIds.length,
-                total: totalCount,
-              })}
-            </Text>
-            {canUpdate && hasSelection && (
+            {canUpdate && (
               <Button
                 variant="ghost"
                 color="neutral"
                 iconStart={<UserCircleDashedIcon />}
+                disabled={!hasSelection}
                 onClick={() => {
                   setOwnerAssetIds(selectedIds);
                   setOwnerOpen(true);
@@ -593,11 +594,12 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
                 {t("list.actions.updateOwner")}
               </Button>
             )}
-            {canDelete && hasSelection && (
+            {canDelete && (
               <Button
                 variant="ghost"
                 color="red"
                 iconStart={<ArchiveIcon />}
+                disabled={!hasSelection}
                 onClick={openDeactivate}
               >
                 {t("list.actions.deactivate")}
