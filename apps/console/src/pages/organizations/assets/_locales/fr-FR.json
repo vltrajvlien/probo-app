@@ -113,7 +113,7 @@
       "selectAll": "Tout sélectionner",
       "selectAllCount": "Tout sélectionner ({{count}})",
       "unselectAll": "Tout désélectionner",
-      "selectPage": "Cette page",
+      "selectPage": "Sélectionner cette page",
       "selectFiltered": "Sélectionner les actifs filtrés",
       "selectAllActive": "Sélectionner tous les actifs en activité",
       "selectAsset": "Sélectionner {{name}}",

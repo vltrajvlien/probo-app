@@ -114,7 +114,7 @@
       "selectAll": "Alles selecteren",
       "selectAllCount": "Alles selecteren ({{count}})",
       "unselectAll": "Alles deselecteren",
-      "selectPage": "Deze pagina",
+      "selectPage": "Deze pagina selecteren",
       "selectFiltered": "Gefilterde assets selecteren",
       "selectAllActive": "Alle actieve assets selecteren",
       "selectAsset": "{{name}} selecteren",

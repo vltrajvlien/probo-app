@@ -113,7 +113,7 @@
       "selectAll": "Select all",
       "selectAllCount": "Select all ({{count}})",
       "unselectAll": "Unselect all",
-      "selectPage": "This page",
+      "selectPage": "Select this page",
       "selectFiltered": "Select filtered assets",
       "selectAllActive": "Select all active assets",
       "selectAsset": "Select {{name}}",
