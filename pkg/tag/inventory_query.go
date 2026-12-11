@@ -144,7 +144,9 @@ func colonTagName(tokens []searchquery.Token, keyword int) (string, int, bool) {
 
 	for end+2 < len(tokens) &&
 		tokens[end+1].Kind == searchquery.Colon &&
-		tokens[end+2].Kind == searchquery.Ident {
+		tokens[end+2].Kind == searchquery.Ident &&
+		adjacent(tokens[end], tokens[end+1]) &&
+		adjacent(tokens[end+1], tokens[end+2]) {
 		parts = append(parts, tokens[end+2].Literal)
 		end += 2
 	}
@@ -154,6 +156,10 @@ func colonTagName(tokens []searchquery.Token, keyword int) (string, int, bool) {
 	}
 
 	return strings.Join(parts, ":"), end, true
+}
+
+func adjacent(left, right searchquery.Token) bool {
+	return left.Pos+len(left.Literal) == right.Pos
 }
 
 func quoteSearchString(value string) string {

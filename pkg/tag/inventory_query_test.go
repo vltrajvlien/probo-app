@@ -124,6 +124,12 @@ func TestParseInventoryAssetQuery(t *testing.T) {
 				both.TagNames,
 			)
 			assert.False(t, both.Exclude)
+
+			spaced := tag.ParseInventoryAssetQuery("tag:prod: type:asset")
+
+			assert.True(t, spaced.Exclude)
+			assert.Empty(t, spaced.TagNames)
+			assert.Nil(t, spaced.Text)
 		},
 	)
 
