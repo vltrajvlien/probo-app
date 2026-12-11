@@ -49,6 +49,9 @@
         "validUntil": "Valid until"
       },
       "actions": {
+        "addToCalendar": "Add to calendar",
+        "downloadIcs": "Download .ics file",
+        "copyWebcalUrl": "Copy subscription link (WebCal)",
         "update": "Update",
         "updating": "Updating...",
         "delete": "Delete"
@@ -87,12 +90,14 @@
     "messages": {
       "created": "Program created",
       "updated": "Program updated",
-      "deleted": "Program deleted"
+      "deleted": "Program deleted",
+      "calendarFeedCopied": "Calendar subscription link copied"
     },
     "errors": {
       "create": "Failed to create program",
       "update": "Failed to update program",
-      "delete": "Failed to delete program"
+      "delete": "Failed to delete program",
+      "exportCalendar": "Failed to export calendar"
     },
     "deleteConfirmation": "This will permanently delete the program \"{{name}}\". Its audits are kept and unlinked."
   }

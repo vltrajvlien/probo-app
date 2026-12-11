@@ -49,6 +49,9 @@
         "validUntil": "Geldig tot"
       },
       "actions": {
+        "addToCalendar": "Toevoegen aan agenda",
+        "downloadIcs": ".ics-bestand downloaden",
+        "copyWebcalUrl": "Abonnementslink kopiëren (WebCal)",
         "update": "Bijwerken",
         "updating": "Bijwerken...",
         "delete": "Verwijderen"
@@ -87,12 +90,14 @@
     "messages": {
       "created": "Programma aangemaakt",
       "updated": "Programma bijgewerkt",
-      "deleted": "Programma verwijderd"
+      "deleted": "Programma verwijderd",
+      "calendarFeedCopied": "Agenda-abonnementslink gekopieerd"
     },
     "errors": {
       "create": "Programma aanmaken mislukt",
       "update": "Programma bijwerken mislukt",
-      "delete": "Programma verwijderen mislukt"
+      "delete": "Programma verwijderen mislukt",
+      "exportCalendar": "Agenda exporteren mislukt"
     },
     "deleteConfirmation": "Het programma \"{{name}}\" wordt permanent verwijderd. De audits blijven behouden en worden ontkoppeld."
   }

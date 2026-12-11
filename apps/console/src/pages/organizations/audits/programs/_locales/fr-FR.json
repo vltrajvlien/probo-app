@@ -49,6 +49,9 @@
         "validUntil": "Valide jusqu'au"
       },
       "actions": {
+        "addToCalendar": "Ajouter au calendrier",
+        "downloadIcs": "Télécharger le fichier .ics",
+        "copyWebcalUrl": "Copier le lien d'abonnement (WebCal)",
         "update": "Mettre à jour",
         "updating": "Mise à jour...",
         "delete": "Supprimer"
@@ -87,12 +90,14 @@
     "messages": {
       "created": "Programme créé",
       "updated": "Programme mis à jour",
-      "deleted": "Programme supprimé"
+      "deleted": "Programme supprimé",
+      "calendarFeedCopied": "Lien d'abonnement au calendrier copié"
     },
     "errors": {
       "create": "Échec de la création du programme",
       "update": "Échec de la mise à jour du programme",
-      "delete": "Échec de la suppression du programme"
+      "delete": "Échec de la suppression du programme",
+      "exportCalendar": "Échec de l'export du calendrier"
     },
     "deleteConfirmation": "Le programme « {{name}} » sera définitivement supprimé. Ses audits sont conservés et dissociés."
   }
