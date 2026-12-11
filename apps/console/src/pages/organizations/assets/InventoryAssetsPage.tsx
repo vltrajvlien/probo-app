@@ -18,7 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-import { ArchiveIcon, DotsThreeVerticalIcon, FileTextIcon, ListChecksIcon, PackageIcon, PencilSimpleIcon, PlusIcon, UploadSimpleIcon, UserCircleIcon } from "@phosphor-icons/react";
+import { ArchiveIcon, DotsThreeVerticalIcon, FileTextIcon, ListChecksIcon, PackageIcon, PlusIcon, UploadSimpleIcon } from "@phosphor-icons/react";
 import { useList, usePageTitle } from "@probo/hooks";
 import { Button } from "@probo/ui/src/v2/Button/Button";
 import { ButtonLink } from "@probo/ui/src/v2/Button/ButtonLink";
@@ -141,7 +141,6 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
   const [deactivateOpen, setDeactivateOpen] = useState(false);
   const [ownerOpen, setOwnerOpen] = useState(false);
   const [ownerAssetIds, setOwnerAssetIds] = useState<readonly string[]>([]);
-  const [editing, setEditing] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [selectingFiltered, setSelectingFiltered] = useState(false);
   const [selectedNames, setSelectedNames] = useState<ReadonlyMap<string, string>>(() => new Map());
@@ -270,10 +269,7 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
         onVisibleAssetsChange: handleVisibleAssets,
       }
     : undefined;
-  const showActionsMenu = canCreate
-    || canRefresh
-    || (view === "active" && canUpdate && hasSelection);
-  const editLabel = editing ? t("list.actions.editing") : t("list.actions.editFields");
+  const showActionsMenu = canCreate || canRefresh;
   const selectLabel = selecting ? t("list.actions.doneSelecting") : t("list.actions.select");
   const kindChoices = kindOptions(organization.inventoryAssetKinds, kinds);
   const knownProviders = organization.inventoryAssetProviders;
@@ -387,18 +383,6 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
               {selectLabel}
             </Button>
           )}
-          {canUpdate && (
-            <Button
-              variant={editing ? "soft" : "outline"}
-              color="neutral"
-              active={editing}
-              aria-pressed={editing}
-              iconStart={<PencilSimpleIcon />}
-              onClick={() => setEditing(current => !current)}
-            >
-              {editLabel}
-            </Button>
-          )}
           {organization.assetListDocument?.id != null && (
             <ButtonLink
               to={`/organizations/${organizationId}/governance/documents/${organization.assetListDocument.id}`}
@@ -461,17 +445,6 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
                     {t("list.actions.add")}
                   </DropdownItem>
                 )}
-                {canUpdate && hasSelection && (
-                  <DropdownItem
-                    iconStart={<UserCircleIcon />}
-                    onClick={() => {
-                      setOwnerAssetIds(selectedIds);
-                      setOwnerOpen(true);
-                    }}
-                  >
-                    {t("list.actions.updateOwner")}
-                  </DropdownItem>
-                )}
               </DropdownPopup>
             </Dropdown>
           )}
@@ -527,19 +500,6 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
               {t("list.views.deactivated")}
             </SegmentedControlItem>
           </SegmentedControl>
-          {canSelect && (
-            <Button
-              variant="soft"
-              color="neutral"
-              loading={selectingFiltered}
-              disabled={totalCount === 0}
-              onClick={allSelected ? unselectAll : selectFiltered}
-            >
-              {allSelected
-                ? t("list.actions.unselectAll")
-                : t("list.actions.selectAllCount", { count: totalCount })}
-            </Button>
-          )}
         </div>
         <div className={tools()}>
           <InventoryAssetListSearch />
@@ -603,9 +563,29 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
         </div>
         {canSelect && (
           <div className={selectionBar()}>
-            <Text size={2} color="faint">
-              {t("list.selection.count", { selected: selectedIds.length, total: totalCount })}
-            </Text>
+            <Button
+              variant="soft"
+              color="neutral"
+              loading={selectingFiltered}
+              disabled={totalCount === 0}
+              onClick={allSelected ? unselectAll : selectFiltered}
+            >
+              {allSelected
+                ? t("list.actions.unselectAll")
+                : t("list.actions.selectAllCount", { count: totalCount })}
+            </Button>
+            {canUpdate && hasSelection && (
+              <Button
+                variant="ghost"
+                color="neutral"
+                onClick={() => {
+                  setOwnerAssetIds(selectedIds);
+                  setOwnerOpen(true);
+                }}
+              >
+                {t("list.actions.updateOwner")}
+              </Button>
+            )}
             {canDelete && hasSelection && (
               <Button variant="ghost" color="red" onClick={openDeactivate}>
                 {t("list.actions.deactivate")}
@@ -622,7 +602,6 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
                 loadedFilter={loadedFilter}
                 loadOnMount={reloadOnMount}
                 hasFilter={hasFilter}
-                editing={editing}
                 selection={listSelection}
                 onTotalCount={handleTotalCount}
               />
@@ -635,7 +614,6 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
                 loadedFilter={loadedFilter}
                 loadOnMount={reloadOnMount}
                 hasFilter={hasFilter}
-                editing={editing}
                 selection={listSelection}
                 onTotalCount={handleTotalCount}
               />

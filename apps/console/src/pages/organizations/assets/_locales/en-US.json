@@ -98,9 +98,6 @@
     },
     "actions": {
       "add": "Add asset",
-      "editFields": "Edit owners",
-      "editing": "Editing",
-      "doneEditing": "Done editing",
       "select": "Select assets",
       "doneSelecting": "Done selecting",
       "updateOwner": "Update owner",
@@ -130,7 +127,6 @@
       "loadMore": "Load more"
     },
     "selection": {
-      "count": "{{selected}} of {{total}} selected",
       "unnamed": "This asset"
     },
     "tagOverflow_one": "{{count}} more tag",

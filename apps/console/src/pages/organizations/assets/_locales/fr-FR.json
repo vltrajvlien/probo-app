@@ -98,9 +98,6 @@
     },
     "actions": {
       "add": "Ajouter un actif",
-      "editFields": "Modifier les responsables",
-      "editing": "Modification",
-      "doneEditing": "Terminer la modification",
       "select": "Sélectionner les actifs",
       "doneSelecting": "Terminer la sélection",
       "updateOwner": "Modifier le propriétaire",
@@ -130,7 +127,6 @@
       "loadMore": "Charger plus"
     },
     "selection": {
-      "count": "{{selected}} sur {{total}} sélectionnés",
       "unnamed": "Cet actif"
     },
     "tagOverflow_one": "{{count}} étiquette de plus",

@@ -99,9 +99,6 @@
     },
     "actions": {
       "add": "Asset toevoegen",
-      "editFields": "Eigenaren bewerken",
-      "editing": "Bewerken",
-      "doneEditing": "Klaar met bewerken",
       "select": "Assets selecteren",
       "doneSelecting": "Klaar met selecteren",
       "updateOwner": "Eigenaar bijwerken",
@@ -131,7 +128,6 @@
       "loadMore": "Meer laden"
     },
     "selection": {
-      "count": "{{selected}} van {{total}} geselecteerd",
       "unnamed": "Dit asset"
     },
     "tagOverflow_one": "Nog {{count}} tag",
