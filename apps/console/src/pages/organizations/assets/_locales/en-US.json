@@ -127,6 +127,7 @@
       "loadMore": "Load more"
     },
     "selection": {
+      "count": "{{selected}} of {{total}} selected assets",
       "unnamed": "This asset"
     },
     "tagOverflow_one": "{{count}} more tag",

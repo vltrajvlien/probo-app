@@ -18,7 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-import { ArchiveIcon, DotsThreeVerticalIcon, FileTextIcon, ListChecksIcon, PackageIcon, PlusIcon, UploadSimpleIcon } from "@phosphor-icons/react";
+import { ArchiveIcon, DotsThreeVerticalIcon, FileTextIcon, ListChecksIcon, PackageIcon, PlusIcon, UploadSimpleIcon, UserCircleDashedIcon } from "@phosphor-icons/react";
 import { useList, usePageTitle } from "@probo/hooks";
 import { Button } from "@probo/ui/src/v2/Button/Button";
 import { ButtonLink } from "@probo/ui/src/v2/Button/ButtonLink";
@@ -574,10 +574,17 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
                 ? t("list.actions.unselectAll")
                 : t("list.actions.selectAllCount", { count: totalCount })}
             </Button>
+            <Text size={2} color="faint">
+              {t("list.selection.count", {
+                selected: selectedIds.length,
+                total: totalCount,
+              })}
+            </Text>
             {canUpdate && hasSelection && (
               <Button
                 variant="ghost"
                 color="neutral"
+                iconStart={<UserCircleDashedIcon />}
                 onClick={() => {
                   setOwnerAssetIds(selectedIds);
                   setOwnerOpen(true);
@@ -587,7 +594,12 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
               </Button>
             )}
             {canDelete && hasSelection && (
-              <Button variant="ghost" color="red" onClick={openDeactivate}>
+              <Button
+                variant="ghost"
+                color="red"
+                iconStart={<ArchiveIcon />}
+                onClick={openDeactivate}
+              >
                 {t("list.actions.deactivate")}
               </Button>
             )}

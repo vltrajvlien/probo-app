@@ -128,6 +128,7 @@
       "loadMore": "Meer laden"
     },
     "selection": {
+      "count": "{{selected}} van {{total}} geselecteerde assets",
       "unnamed": "Dit asset"
     },
     "tagOverflow_one": "Nog {{count}} tag",

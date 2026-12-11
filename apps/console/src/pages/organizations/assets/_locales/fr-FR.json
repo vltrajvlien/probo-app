@@ -127,6 +127,7 @@
       "loadMore": "Charger plus"
     },
     "selection": {
+      "count": "{{selected}} sur {{total}} actifs sélectionnés",
       "unnamed": "Cet actif"
     },
     "tagOverflow_one": "{{count}} étiquette de plus",
