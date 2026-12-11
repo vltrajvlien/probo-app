@@ -281,7 +281,6 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
     intro,
     title,
     actions,
-    publishAction,
     results,
     views,
     tools,
@@ -398,28 +397,28 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
               {t("list.actions.document")}
             </ButtonLink>
           )}
-          {canPublish && (
-            <PublishAssetListDialog
-              organizationKey={organization}
-              title={publishLabel}
-              assetIds={view === "active" && selectedIds.length > 0 ? selectedIds : undefined}
-              onPublished={(publishedDocumentId) => {
-                void navigate(
-                  `/organizations/${organizationId}/governance/documents/${publishedDocumentId}`,
-                );
-              }}
-            >
-              <Button
-                className={publishAction()}
-                variant="outline"
-                color="neutral"
-                iconStart={<UploadSimpleIcon />}
-                disabled={publishBlocked}
-              >
-                {t("list.actions.publish")}
-              </Button>
-            </PublishAssetListDialog>
-          )}
+          {canPublish && (publishBlocked
+            ? (
+                <Button variant="outline" color="neutral" iconStart={<UploadSimpleIcon />} disabled>
+                  {publishLabel}
+                </Button>
+              )
+            : (
+                <PublishAssetListDialog
+                  organizationKey={organization}
+                  title={publishLabel}
+                  assetIds={view === "active" && selectedIds.length > 0 ? selectedIds : undefined}
+                  onPublished={(publishedDocumentId) => {
+                    void navigate(
+                      `/organizations/${organizationId}/governance/documents/${publishedDocumentId}`,
+                    );
+                  }}
+                >
+                  <Button variant="outline" color="neutral" iconStart={<UploadSimpleIcon />}>
+                    {publishLabel}
+                  </Button>
+                </PublishAssetListDialog>
+              ))}
           {showActionsMenu && (
             <Dropdown>
               <DropdownTrigger
