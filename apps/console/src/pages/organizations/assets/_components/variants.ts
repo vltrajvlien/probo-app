@@ -28,6 +28,9 @@ export const inventoryAssetsPage = tv({
     intro: "flex min-w-0 flex-col gap-1",
     title: "flex min-w-0 items-center gap-2.5",
     actions: "flex flex-wrap items-center gap-2",
+    // One width for every selection, wide enough for the longest
+    // locale of the short Publish label plus its icon.
+    publishAction: "w-36 shrink-0",
     sections: "flex flex-col gap-8",
     results: "flex flex-col gap-4",
     views: "flex flex-wrap items-center gap-2",

@@ -281,6 +281,7 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
     intro,
     title,
     actions,
+    publishAction,
     results,
     views,
     tools,
@@ -397,28 +398,28 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
               {t("list.actions.document")}
             </ButtonLink>
           )}
-          {canPublish && (publishBlocked
-            ? (
-                <Button variant="outline" color="neutral" iconStart={<UploadSimpleIcon />} disabled>
-                  {publishLabel}
-                </Button>
-              )
-            : (
-                <PublishAssetListDialog
-                  organizationKey={organization}
-                  title={publishLabel}
-                  assetIds={view === "active" && selectedIds.length > 0 ? selectedIds : undefined}
-                  onPublished={(publishedDocumentId) => {
-                    void navigate(
-                      `/organizations/${organizationId}/governance/documents/${publishedDocumentId}`,
-                    );
-                  }}
-                >
-                  <Button variant="outline" color="neutral" iconStart={<UploadSimpleIcon />}>
-                    {publishLabel}
-                  </Button>
-                </PublishAssetListDialog>
-              ))}
+          {canPublish && (
+            <PublishAssetListDialog
+              organizationKey={organization}
+              title={publishLabel}
+              assetIds={view === "active" && selectedIds.length > 0 ? selectedIds : undefined}
+              onPublished={(publishedDocumentId) => {
+                void navigate(
+                  `/organizations/${organizationId}/governance/documents/${publishedDocumentId}`,
+                );
+              }}
+            >
+              <Button
+                className={publishAction()}
+                variant="outline"
+                color="neutral"
+                iconStart={<UploadSimpleIcon />}
+                disabled={publishBlocked}
+              >
+                {t("list.actions.publish")}
+              </Button>
+            </PublishAssetListDialog>
+          )}
           {showActionsMenu && (
             <Dropdown>
               <DropdownTrigger
@@ -586,7 +587,7 @@ export function InventoryAssetsPage(props: InventoryAssetsPageProps) {
               aria-busy={selectingFiltered || undefined}
               onClick={allSelected ? unselectAll : selectFiltered}
             >
-              <span className={selectionSwitch({ className: selectingFiltered ? "invisible" : undefined })}>
+              <span className={selectionSwitch({ className: selectingFiltered ? "text-transparent" : undefined })}>
                 <span className={selectionSizer()} aria-hidden>
                   {t("list.actions.selectAllCount", { count: totalCount })}
                 </span>
